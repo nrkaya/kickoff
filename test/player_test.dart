@@ -97,4 +97,29 @@ void main() {
       expect(saved.map((p) => p['number']), [2, 1]);
     },
   );
+
+  test('aynı anda yapılan kayıtlar birbirini ezmiyor', () async {
+    // Eski kayıt: yüklenince numaralandırılıp yeniden kaydedilir.
+    SharedPreferences.setMockInitialValues({
+      'players': jsonEncode([
+        {'id': 'a', 'name': 'Ali', 'rating': 3},
+      ]),
+    });
+    const newList = [
+      Player(id: 'a', name: 'Ali', rating: 3, number: 7),
+      Player(id: 'b', name: 'Burak', rating: 4, number: 9),
+    ];
+    // Uygulamadaki gibi kayıt deposu zaten açık olsun.
+    await SharedPreferences.getInstance();
+
+    // Yükleme sürerken yeni liste kaydedilir: eski liste onu ezmemeli.
+    await Future.wait([
+      PlayerStorage.loadPlayers(),
+      PlayerStorage.savePlayers(newList),
+    ]);
+
+    final players = await PlayerStorage.loadPlayers();
+    expect(players.map((p) => p.name), ['Ali', 'Burak']);
+    expect(players.map((p) => p.number), [7, 9]);
+  });
 }

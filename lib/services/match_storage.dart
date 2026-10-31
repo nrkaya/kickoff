@@ -3,9 +3,13 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/match.dart';
+import 'write_queue.dart';
 
 class MatchStorage {
   static const String _key = 'matches';
+
+  /// Kayıtlar sırayla yazılır (bkz. [WriteQueue]).
+  static final _queue = WriteQueue();
 
   /// Kayıtlı maçlar, yeniden eskiye sıralı. Kayıt yoksa ya da bozuksa
   /// boş liste döner.
@@ -35,7 +39,11 @@ class MatchStorage {
     }
   }
 
-  static Future<void> saveMatches(List<Match> matches) async {
+  static Future<void> saveMatches(List<Match> matches) {
+    return _queue.run(() => _write(matches));
+  }
+
+  static Future<void> _write(List<Match> matches) async {
     final raw = jsonEncode(matches.map((match) => match.toJson()).toList());
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, raw);
@@ -52,16 +60,12 @@ class MatchStorage {
     return _update((matches) => matches.where((m) => m.id != id).toList());
   }
 
-  // Değişiklikler sırayla yapılır: aynı anda iki değişiklik gelirse biri
-  // diğerinin kaydının üstüne eski listeyi yazmasın.
-  static Future<void> _queue = Future.value();
-
+  /// Güncel listeyi okuyup değiştirir ve kaydeder; okuma ile yazma
+  /// arasına başka bir kayıt giremez.
   static Future<void> _update(List<Match> Function(List<Match>) change) {
-    final next = _queue.then((_) async {
+    return _queue.run(() async {
       final (matches, _) = await _read();
-      await saveMatches(change(matches));
+      await _write(change(matches));
     });
-    _queue = next.catchError((_) {});
-    return next;
   }
 }
