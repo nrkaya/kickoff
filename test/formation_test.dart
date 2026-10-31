@@ -95,4 +95,63 @@ void main() {
       expect(lineup.fieldPlayers, [weak, keeperB, strong]);
     });
   });
+
+  group('kadro durumu', () {
+    // Sıra bilerek karışık: numaralar puan sırasına göre verilmeli.
+    const team = [
+      Player(id: 'c', name: 'Can', rating: 3),
+      Player(id: 'k', name: 'Kaleci', rating: 2, isGoalkeeper: true),
+      Player(id: 'a', name: 'Ali', rating: 5),
+      Player(id: 'e', name: 'Emre', rating: 3),
+      Player(id: 'v', name: 'Veli', rating: 4),
+    ];
+
+    test('varsayılan: kaleciye 1, diğerlerine puan sırasıyla 2, 3, 4…', () {
+      final squad = TeamSquad(team);
+
+      expect(squad.jerseyNumbers, {'k': 1, 'a': 2, 'v': 3, 'c': 4, 'e': 5});
+      expect(squad.players.map((p) => p.id), ['k', 'a', 'v', 'c', 'e']);
+    });
+
+    test('varsayılan: ilk hazır diziliş, herkesin bir konumu var', () {
+      final squad = TeamSquad(team);
+
+      expect(squad.formation.name, '2-2');
+      expect(squad.playerPositions.keys.toSet(), {'k', 'a', 'v', 'c', 'e'});
+      expect(squad.playerPositions['k'], const Offset(0.5, 0.06));
+      // Savunmadan hücuma puan sırasıyla: önce Ali ve Veli.
+      expect(squad.playerPositions['a'], const Offset(0.15, 0.25));
+      expect(squad.playerPositions['v'], const Offset(0.85, 0.25));
+    });
+
+    test('diziliş değişince konumlar yeni dizilişe göre güncellenir', () {
+      final squad = TeamSquad(team);
+      final formation = squad.formations[1]; // 1-2-1
+
+      squad.applyFormation(formation);
+
+      expect(squad.formation, formation);
+      expect(squad.playerPositions['a'], const Offset(0.5, 0.25));
+      expect(squad.playerPositions['e'], const Offset(0.5, 0.85));
+    });
+
+    test('elle değişen konumlar dizilişe sıfırlanabilir', () {
+      final squad = TeamSquad(team);
+      squad.playerPositions['a'] = const Offset(0.3, 0.7);
+
+      squad.resetPositions();
+
+      expect(squad.playerPositions['a'], const Offset(0.15, 0.25));
+    });
+
+    test('kalecisi olmayan takımda kaleye geçen oyuncu 1 numara', () {
+      final squad = TeamSquad(const [
+        Player(id: 'a', name: 'Ali', rating: 5),
+        Player(id: 'b', name: 'Burak', rating: 1),
+      ]);
+
+      expect(squad.lineup.isStandInGoalkeeper, isTrue);
+      expect(squad.jerseyNumbers, {'b': 1, 'a': 2});
+    });
+  });
 }

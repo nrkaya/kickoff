@@ -25,16 +25,55 @@ class TeamsScreen extends StatefulWidget {
 class _TeamsScreenState extends State<TeamsScreen> {
   late TeamResult _result;
 
+  // Her takımın kadro ayarları (diziliş, konumlar, numaralar).
+  late TeamSquad _redSquad;
+  late TeamSquad _blueSquad;
+
+  /// Rozetlerde numara mı baş harf mi yazsın. İki takım için ortak.
+  bool _showNumbers = true;
+
   @override
   void initState() {
     super.initState();
-    _result = widget.result;
+    _setResult(widget.result);
   }
 
-  void _reshuffle() {
+  /// Yeni kadroyu kurar, diziliş ve yerleşimi varsayılana döndürür.
+  void _setResult(TeamResult result) {
+    _result = result;
+    _redSquad = TeamSquad(result.teamA);
+    _blueSquad = TeamSquad(result.teamB);
+  }
+
+  Future<void> _reshuffle() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Yeniden karıştırılsın mı?'),
+        content: const Text('Diziliş ve yerleşim ayarları sıfırlanacak.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Karıştır'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
     setState(() {
-      _result = TeamBalancer.balance(widget.players);
+      _setResult(TeamBalancer.balance(widget.players));
     });
+  }
+
+  String _tokenLabel(TeamSquad squad, Player player) {
+    return _showNumbers
+        ? '${squad.jerseyNumbers[player.id]}'
+        : initials(player.name);
   }
 
   Future<void> _share() async {
@@ -44,7 +83,17 @@ class _TeamsScreenState extends State<TeamsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Takımlar')),
+      appBar: AppBar(
+        title: const Text('Takımlar'),
+        actions: [
+          // Basınca geçilecek modun ikonu görünür.
+          IconButton(
+            icon: Icon(_showNumbers ? Icons.abc : Icons.tag),
+            tooltip: _showNumbers ? 'Baş harfleri göster' : 'Numaraları göster',
+            onPressed: () => setState(() => _showNumbers = !_showNumbers),
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -84,25 +133,22 @@ class _TeamsScreenState extends State<TeamsScreen> {
     );
   }
 
-  // GEÇİCİ (Aşama 6B.1–6B.3): saha, rozet ve dizilişi telefonda kontrol
-  // etmek için. 6B.5'te bu ekran sekmeli yapıya geçince kaldırılacak.
+  // GEÇİCİ (Aşama 6B.1–6B.4): saha, rozet ve kadro durumunu telefonda
+  // kontrol etmek için. 6B.5'te bu ekran sekmeli yapıya geçince kaldırılacak.
   List<Widget> _buildTemporaryPreview() {
     return [
-      ..._previewTeam('Kırmızı', _result.teamA, Colors.red.shade700),
-      ..._previewTeam('Mavi', _result.teamB, Colors.blue.shade700),
+      ..._previewTeam('Kırmızı', _redSquad, Colors.red.shade700),
+      ..._previewTeam('Mavi', _blueSquad, Colors.blue.shade700),
     ];
   }
 
-  List<Widget> _previewTeam(String name, List<Player> team, Color color) {
+  List<Widget> _previewTeam(String name, TeamSquad squad, Color color) {
     const tokenSize = 52.0;
-    final lineup = Lineup.fromTeam(team);
-    final formation = Formation.presetsFor(lineup.fieldPlayers.length).first;
-    final spots = positions(formation);
-    final players = [lineup.goalkeeper, ...lineup.fieldPlayers];
+    final lineup = squad.lineup;
 
     return [
       Text(
-        '$name · ${formation.name}',
+        '$name · ${squad.formation.name}',
         style: Theme.of(context).textTheme.titleMedium,
       ),
       const SizedBox(height: 8),
@@ -119,24 +165,28 @@ class _TeamsScreenState extends State<TeamsScreen> {
                 const Positioned.fill(
                   child: CustomPaint(painter: PitchPainter(halfOnly: true)),
                 ),
-                for (var i = 0; i < players.length; i++)
+                for (final player in squad.players)
                   Positioned(
                     // Rozet genişliği çapın 2.4 katı; dairenin merkezi
                     // konuma gelsin.
                     left:
                         field.left +
-                        spots[i].dx * field.width -
+                        squad.playerPositions[player.id]!.dx * field.width -
                         tokenSize * 1.2,
                     top:
                         field.bottom -
-                        spots[i].dy * field.height -
+                        squad.playerPositions[player.id]!.dy * field.height -
                         tokenSize / 2,
                     child: PlayerToken(
-                      label: initials(players[i].name),
-                      name: players[i].name,
+                      label: _tokenLabel(squad, player),
+                      name: player.name,
                       teamColor: color,
-                      isGoalkeeper: i == 0 && !lineup.isStandInGoalkeeper,
-                      isStandInGoalkeeper: i == 0 && lineup.isStandInGoalkeeper,
+                      isGoalkeeper:
+                          player == lineup.goalkeeper &&
+                          !lineup.isStandInGoalkeeper,
+                      isStandInGoalkeeper:
+                          player == lineup.goalkeeper &&
+                          lineup.isStandInGoalkeeper,
                       size: tokenSize,
                     ),
                   ),

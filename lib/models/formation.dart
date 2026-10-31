@@ -147,3 +147,57 @@ class Lineup {
     );
   }
 }
+
+/// Bir takımın kadro ayarları: diziliş, oyuncu konumları ve forma
+/// numaraları. Sadece bellekte tutulur, kalıcı saklanmaz.
+class TeamSquad {
+  final Lineup lineup;
+
+  /// Kaleci önce, sonra saha oyuncuları puana göre azalan sırada.
+  /// Varsayılan numaralar ve dizilişteki yerler bu sıraya göre verilir.
+  final List<Player> players;
+
+  late Formation formation;
+
+  /// Oyuncu ID'sine karşılık yarı sahadaki konum (0–1 arası).
+  final Map<String, Offset> playerPositions = {};
+
+  /// Oyuncu ID'sine karşılık forma numarası.
+  final Map<String, int> jerseyNumbers = {};
+
+  TeamSquad(List<Player> team) : this._(Lineup.fromTeam(team));
+
+  TeamSquad._(this.lineup)
+    : players = [lineup.goalkeeper, ..._byRating(lineup.fieldPlayers)] {
+    // Kaleciye 1, diğerlerine puan sırasıyla 2, 3, 4…
+    for (var i = 0; i < players.length; i++) {
+      jerseyNumbers[players[i].id] = i + 1;
+    }
+    applyFormation(formations.first);
+  }
+
+  /// Bu takımın saha oyuncusu sayısına uyan hazır dizilişler.
+  List<Formation> get formations =>
+      Formation.presetsFor(lineup.fieldPlayers.length);
+
+  /// Dizilişi değiştirir ve herkesi yeni dizilişteki yerine koyar.
+  void applyFormation(Formation f) {
+    formation = f;
+    final spots = positions(f);
+    for (var i = 0; i < players.length; i++) {
+      playerPositions[players[i].id] = spots[i];
+    }
+  }
+
+  /// Elle yapılan konum değişikliklerini geri alır.
+  void resetPositions() => applyFormation(formation);
+
+  /// Puana göre azalan sıralar. Eşit puanlılar mevcut sırasını korur.
+  static List<Player> _byRating(List<Player> list) {
+    final order = {for (var i = 0; i < list.length; i++) list[i].id: i};
+    return [...list]..sort((a, b) {
+      final byRating = b.rating.compareTo(a.rating);
+      return byRating != 0 ? byRating : order[a.id]!.compareTo(order[b.id]!);
+    });
+  }
+}
