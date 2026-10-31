@@ -5,6 +5,7 @@ import '../models/player.dart';
 import '../services/stats_service.dart';
 import '../utils/initials.dart';
 import '../widgets/star_rating.dart';
+import '../widgets/number_tag.dart';
 
 /// Oyuncu kartını alt sayfa olarak açar: rozet, yıldızlar ve kariyer
 /// istatistikleri.
@@ -60,10 +61,10 @@ class PlayerCardSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              player.name,
+            NameWithNumber(
+              name: player.name,
+              number: player.number,
               style: textTheme.headlineSmall,
-              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 4),
             StarRating(rating: player.rating, size: 24),

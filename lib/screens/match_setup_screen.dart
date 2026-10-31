@@ -5,6 +5,7 @@ import '../services/player_storage.dart';
 import '../services/team_balancer.dart';
 import '../widgets/star_rating.dart';
 import 'teams_screen.dart';
+import '../widgets/number_tag.dart';
 
 class MatchSetupScreen extends StatefulWidget {
   const MatchSetupScreen({super.key});
@@ -101,8 +102,9 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
       );
     }
 
-    final selectedGoalkeepers =
-        _selectedPlayers.where((p) => p.isGoalkeeper).length;
+    final selectedGoalkeepers = _selectedPlayers
+        .where((p) => p.isGoalkeeper)
+        .length;
 
     return Column(
       children: [
@@ -149,9 +151,8 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
           Expanded(
             child: Text(
               'Kaleci sayısı 2\'den az, takımlardan biri kalecisiz olabilir.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: color,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: color),
             ),
           ),
         ],
@@ -172,7 +173,7 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
         });
       },
       controlAffinity: ListTileControlAffinity.leading,
-      title: Text(player.name, overflow: TextOverflow.ellipsis),
+      title: NameWithNumber(name: player.name, number: player.number),
       subtitle: StarRating(rating: player.rating, size: 16),
       secondary: player.isGoalkeeper
           ? Icon(

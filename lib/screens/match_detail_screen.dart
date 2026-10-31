@@ -6,6 +6,7 @@ import '../utils/dates.dart';
 import '../utils/initials.dart';
 import '../widgets/team_colors.dart';
 import 'match_record_screen.dart';
+import '../widgets/number_tag.dart';
 
 /// Kayıtlı bir maçın skoru ve oyuncu istatistikleri. Düzenlenebilir,
 /// silinebilir. Silinirse true ile geri döner.
@@ -167,7 +168,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             child: Text(initials(stat.playerName)),
           ),
           // Maç anındaki isim: oyuncu silinmiş olsa da görünür.
-          title: Text(stat.playerName, overflow: TextOverflow.ellipsis),
+          title: NameWithNumber(name: stat.playerName, number: stat.number),
           subtitle: Text(_summary(stat)),
         ),
     ];

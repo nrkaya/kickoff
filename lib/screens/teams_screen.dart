@@ -15,6 +15,7 @@ import '../services/share_text.dart';
 import '../services/team_balancer.dart';
 import '../utils/initials.dart';
 import '../widgets/pitch_painter.dart';
+import '../widgets/number_tag.dart';
 import '../widgets/player_token.dart';
 import '../widgets/star_rating.dart';
 import '../widgets/team_colors.dart';
@@ -134,7 +135,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
         await _shareImage(tabs);
       case _ShareKind.text:
         await SharePlus.instance.share(
-          ShareParams(text: buildShareText(_result)),
+          ShareParams(text: buildShareText(_result, numbers: _matchNumbers)),
         );
       case null:
         break;
@@ -189,10 +190,17 @@ class _TeamsScreenState extends State<TeamsScreen> {
           blueGoalkeeper: _blueSquad.lineup.goalkeeper,
           redFormation: _redSquad.formation.name,
           blueFormation: _blueSquad.formation.name,
+          numbers: _matchNumbers,
         ),
       ),
     );
   }
+
+  /// İki takımın bu maçtaki forma numaraları (oyuncu ID'si → numara).
+  Map<String, int> get _matchNumbers => {
+    ..._redSquad.jerseyNumbers,
+    ..._blueSquad.jerseyNumbers,
+  };
 
   Future<void> _editJerseyNumber(TeamSquad squad, Player player) async {
     final number = await showModalBottomSheet<int>(
@@ -552,6 +560,8 @@ class _TeamsScreenState extends State<TeamsScreen> {
       teamColor: p.color,
       isGoalkeeper: inGoal && !lineup.isStandInGoalkeeper,
       isStandInGoalkeeper: inGoal && lineup.isStandInGoalkeeper,
+      // Numara modunda, kendi numarasından farklı numarayla oynayana nokta.
+      marked: _showNumbers && p.squad.hasTemporaryNumber(p.player),
       size: size,
     );
   }
@@ -682,8 +692,10 @@ class _JerseyNumberSheetState extends State<_JerseyNumberSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              widget.player.name,
+            // Oyuncunun kalıcı forma numarasıyla.
+            NameWithNumber(
+              name: widget.player.name,
+              number: widget.player.number,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 4),

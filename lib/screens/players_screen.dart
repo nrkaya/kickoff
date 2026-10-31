@@ -9,6 +9,7 @@ import '../utils/initials.dart';
 import '../widgets/star_rating.dart';
 import 'player_card_sheet.dart';
 import 'player_form_sheet.dart';
+import '../widgets/number_tag.dart';
 
 class PlayersScreen extends StatefulWidget {
   const PlayersScreen({super.key});
@@ -212,7 +213,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
       leading: CircleAvatar(
         child: Text(player.name.characters.first.toUpperCase()),
       ),
-      title: Text(player.name, overflow: TextOverflow.ellipsis),
+      title: NameWithNumber(name: player.name, number: player.number),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

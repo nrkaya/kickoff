@@ -16,9 +16,7 @@ class StarRating extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var star = 1; star <= 5; star++) _buildStar(star),
-      ],
+      children: [for (var star = 1; star <= 5; star++) _buildStar(star)],
     );
   }
 
@@ -32,9 +30,6 @@ class StarRating extends StatelessWidget {
     // onChanged yoksa yıldızlar sadece gösterilir, dokunulamaz.
     if (onChanged == null) return icon;
 
-    return IconButton(
-      icon: icon,
-      onPressed: () => onChanged!(star),
-    );
+    return IconButton(icon: icon, onPressed: () => onChanged!(star));
   }
 }

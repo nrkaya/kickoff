@@ -35,4 +35,15 @@ void main() {
     expect(withGenitive('Ömür'), "Ömür'ün");
     expect(withGenitive('Muhammed Nur Kaya'), "Muhammed Nur Kaya'nın");
   });
+
+  test('isme Türkçe -de/-da/-te/-ta eki', () {
+    expect(withLocative('Ahmet'), "Ahmet'te");
+    expect(withLocative('Ali'), "Ali'de");
+    expect(withLocative('Can'), "Can'da");
+    expect(withLocative('Burak'), "Burak'ta");
+    expect(withLocative('Oğuz'), "Oğuz'da");
+    expect(withLocative('Ömür'), "Ömür'de");
+    expect(withLocative('Yusuf'), "Yusuf'ta");
+    expect(withLocative('Tolga'), "Tolga'da");
+  });
 }

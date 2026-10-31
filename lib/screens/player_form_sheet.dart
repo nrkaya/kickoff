@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/player.dart';
+import '../services/player_numbers.dart';
+import '../theme/app_colors.dart';
+import '../utils/initials.dart';
 import '../widgets/star_rating.dart';
 
 /// Formu açar. Kaydedilirse yeni ya da güncellenmiş oyuncuyu döndürür,
@@ -14,10 +18,8 @@ Future<Player?> showPlayerFormSheet(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => PlayerFormSheet(
-      player: player,
-      existingPlayers: existingPlayers,
-    ),
+    builder: (context) =>
+        PlayerFormSheet(player: player, existingPlayers: existingPlayers),
   );
 }
 
@@ -37,22 +39,52 @@ class PlayerFormSheet extends StatefulWidget {
 
 class _PlayerFormSheetState extends State<PlayerFormSheet> {
   late final TextEditingController _nameController;
+  late final TextEditingController _numberController;
   late int _rating;
   late bool _isGoalkeeper;
   String? _errorText;
+  String? _numberError;
+
+  /// Numara başka oyuncuda varsa uyarı. Kaydetmeyi engellemez: halı sahada
+  /// aynı numara olabilir.
+  String? _numberWarning;
+
+  /// Düzenlenen oyuncu dışındaki oyuncular.
+  List<Player> get _others =>
+      widget.existingPlayers.where((p) => p.id != widget.player?.id).toList();
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.player?.name ?? '');
+    // Yeni oyuncuda kullanılmayan en küçük numara.
+    final number = widget.player != null && widget.player!.number > 0
+        ? widget.player!.number
+        : smallestFreeNumber({for (final p in _others) p.number});
+    _numberController = TextEditingController(text: '$number');
     _rating = widget.player?.rating ?? 3;
     _isGoalkeeper = widget.player?.isGoalkeeper ?? false;
+    _numberWarning = _warningFor(number);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _numberController.dispose();
     super.dispose();
+  }
+
+  String? _warningFor(int? number) {
+    if (number == null) return null;
+    final owner = _others.where((p) => p.number == number).firstOrNull;
+    return owner == null ? null : '#$number ${withLocative(owner.name)} var.';
+  }
+
+  void _onNumberChanged(String text) {
+    setState(() {
+      _numberError = null;
+      _numberWarning = _warningFor(int.tryParse(text));
+    });
   }
 
   void _save() {
@@ -74,17 +106,25 @@ class _PlayerFormSheetState extends State<PlayerFormSheet> {
       return;
     }
 
+    final number = int.tryParse(_numberController.text);
+    if (number == null || number < 1 || number > 99) {
+      setState(() => _numberError = '1–99');
+      return;
+    }
+
     final player =
         widget.player?.copyWith(
           name: name,
           rating: _rating,
           isGoalkeeper: _isGoalkeeper,
+          number: number,
         ) ??
         Player(
           id: DateTime.now().microsecondsSinceEpoch.toString(),
           name: name,
           rating: _rating,
           isGoalkeeper: _isGoalkeeper,
+          number: number,
         );
 
     Navigator.pop(context, player);
@@ -96,9 +136,7 @@ class _PlayerFormSheetState extends State<PlayerFormSheet> {
 
     return Padding(
       // Klavye açılınca form klavyenin üstüne çıksın.
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         child: Column(
@@ -110,22 +148,56 @@ class _PlayerFormSheetState extends State<PlayerFormSheet> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
-            TextField(
-              controller: _nameController,
-              autofocus: true,
-              maxLength: 20,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                labelText: 'İsim',
-                border: const OutlineInputBorder(),
-                errorText: _errorText,
-              ),
-              onChanged: (_) {
-                if (_errorText != null) setState(() => _errorText = null);
-              },
-              onSubmitted: (_) => _save(),
+            // İsim geniş, numara dar; yan yana.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _nameController,
+                    autofocus: true,
+                    maxLength: 20,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                      labelText: 'İsim',
+                      errorText: _errorText,
+                    ),
+                    onChanged: (_) {
+                      if (_errorText != null) {
+                        setState(() => _errorText = null);
+                      }
+                    },
+                    onSubmitted: (_) => _save(),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 104,
+                  child: TextField(
+                    controller: _numberController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    maxLength: 2,
+                    decoration: InputDecoration(
+                      labelText: 'Forma No',
+                      prefixText: '#',
+                      errorText: _numberError,
+                    ),
+                    onChanged: _onNumberChanged,
+                  ),
+                ),
+              ],
             ),
+            if (_numberWarning != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _numberWarning!,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: context.appColors.gold),
+                ),
+              ),
             const SizedBox(height: 8),
             Text('Puan', style: Theme.of(context).textTheme.titleSmall),
             StarRating(

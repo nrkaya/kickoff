@@ -8,6 +8,7 @@ import '../services/player_storage.dart';
 import '../services/stats_service.dart';
 import '../utils/dates.dart';
 import 'match_detail_screen.dart';
+import '../widgets/number_tag.dart';
 
 enum _View { players, matches }
 
@@ -84,6 +85,9 @@ class _StatsScreenState extends State<StatsScreen> {
 
   String _nameOf(String playerId) =>
       _players.firstWhere((p) => p.id == playerId).name;
+
+  int _numberOf(String playerId) =>
+      _players.firstWhere((p) => p.id == playerId).number;
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +228,10 @@ class _StatsScreenState extends State<StatsScreen> {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
-      title: Text(_nameOf(career.playerId), overflow: TextOverflow.ellipsis),
+      title: NameWithNumber(
+        name: _nameOf(career.playerId),
+        number: _numberOf(career.playerId),
+      ),
       subtitle: Text(
         '${career.matches} maç · ${career.wins}G '
         '${career.draws}B ${career.losses}M',
@@ -251,7 +258,10 @@ class _StatsScreenState extends State<StatsScreen> {
         foregroundColor: Colors.black,
         child: const Icon(Icons.sports_handball, size: 18),
       ),
-      title: Text(_nameOf(career.playerId), overflow: TextOverflow.ellipsis),
+      title: NameWithNumber(
+        name: _nameOf(career.playerId),
+        number: _numberOf(career.playerId),
+      ),
       subtitle: Text(
         '${career.gkMatches} maç · ${career.goalsConceded} yenen gol · '
         '${career.cleanSheets} gol yemeden · maç başı $perMatch',

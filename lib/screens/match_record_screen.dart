@@ -9,6 +9,7 @@ import '../utils/dates.dart';
 import '../utils/initials.dart';
 import '../widgets/counter.dart';
 import '../widgets/team_colors.dart';
+import '../widgets/number_tag.dart';
 
 const _red = PlayerMatchStat.red;
 const _blue = PlayerMatchStat.blue;
@@ -30,6 +31,9 @@ class MatchRecordScreen extends StatefulWidget {
     required Player blueGoalkeeper,
     required String redFormation,
     required String blueFormation,
+
+    /// Oyuncu ID'si → bu maçtaki forma numarası.
+    required Map<String, int> numbers,
   }) : isEditing = false,
        initial = Match(
          id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -39,8 +43,8 @@ class MatchRecordScreen extends StatefulWidget {
          redFormation: redFormation,
          blueFormation: blueFormation,
          stats: [
-           ..._emptyStats(redPlayers, redGoalkeeper, _red),
-           ..._emptyStats(bluePlayers, blueGoalkeeper, _blue),
+           ..._emptyStats(redPlayers, redGoalkeeper, _red, numbers),
+           ..._emptyStats(bluePlayers, blueGoalkeeper, _blue, numbers),
          ],
        );
 
@@ -54,6 +58,7 @@ class MatchRecordScreen extends StatefulWidget {
     List<Player> players,
     Player goalkeeper,
     String team,
+    Map<String, int> numbers,
   ) {
     return [
       for (final player in [
@@ -63,6 +68,7 @@ class MatchRecordScreen extends StatefulWidget {
         PlayerMatchStat(
           playerId: player.id,
           playerName: player.name,
+          number: numbers[player.id] ?? player.number,
           team: team,
           playedGoalkeeper: player == goalkeeper,
         ),
@@ -447,7 +453,10 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(stat.playerName, overflow: TextOverflow.ellipsis),
+                child: NameWithNumber(
+                  name: stat.playerName,
+                  number: stat.number,
+                ),
               ),
               Text('Kaleci', style: labelStyle),
             ],
@@ -489,7 +498,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
       child: Row(
         children: [
           Expanded(
-            child: Text(stat.playerName, overflow: TextOverflow.ellipsis),
+            child: NameWithNumber(name: stat.playerName, number: stat.number),
           ),
           Counter(
             label: 'Gol',

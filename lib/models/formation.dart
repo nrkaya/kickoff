@@ -1,5 +1,6 @@
 import 'dart:ui' show Offset;
 
+import '../services/player_numbers.dart';
 import 'player.dart';
 
 /// Diziliş: savunmadan hücuma doğru her sıradaki oyuncu sayısı.
@@ -175,12 +176,29 @@ class TeamSquad {
 
   TeamSquad._(this.lineup)
     : players = [lineup.goalkeeper, ..._byRating(lineup.fieldPlayers)] {
-    // Kaleciye 1, diğerlerine puan sırasıyla 2, 3, 4…
-    for (var i = 0; i < players.length; i++) {
-      jerseyNumbers[players[i].id] = i + 1;
+    // Herkes kendi forma numarasıyla. Aynı takımda numarası çakışan (sırada
+    // sonra gelen) ya da numarası olmayan oyuncuya o maç için takımda
+    // kimsenin kullanmadığı en küçük numara verilir.
+    final ownNumbers = {
+      for (final player in players)
+        if (player.number > 0) player.number,
+    };
+    final used = <int>{};
+    for (final player in players) {
+      var number = player.number;
+      if (number <= 0 || used.contains(number)) {
+        number = smallestFreeNumber({...ownNumbers, ...used});
+      }
+      used.add(number);
+      jerseyNumbers[player.id] = number;
     }
     applyFormation(formations.first);
   }
+
+  /// Bu maçta kendi forma numarasından farklı numarayla mı oynuyor
+  /// (çakışma ya da maç içinde elle değişiklik).
+  bool hasTemporaryNumber(Player player) =>
+      jerseyNumbers[player.id] != player.number;
 
   /// Bu takımın saha oyuncusu sayısına uyan hazır dizilişler.
   List<Formation> get formations =>

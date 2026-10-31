@@ -174,4 +174,44 @@ void main() {
       expect(squad.jerseyNumbers, {'b': 1, 'a': 2});
     });
   });
+
+  group('forma numaraları', () {
+    test('herkes kendi numarasıyla sahaya çıkar', () {
+      final squad = TeamSquad(const [
+        Player(
+          id: 'k',
+          name: 'Kerem',
+          rating: 3,
+          isGoalkeeper: true,
+          number: 12,
+        ),
+        Player(id: 'a', name: 'Ali', rating: 5, number: 10),
+        Player(id: 'v', name: 'Veli', rating: 4, number: 7),
+      ]);
+      expect(squad.jerseyNumbers, {'k': 12, 'a': 10, 'v': 7});
+      expect(squad.players.where(squad.hasTemporaryNumber), isEmpty);
+    });
+
+    test('aynı takımda çakışan numaraya o maç için boş numara verilir', () {
+      final squad = TeamSquad(const [
+        Player(
+          id: 'k',
+          name: 'Kerem',
+          rating: 3,
+          isGoalkeeper: true,
+          number: 1,
+        ),
+        Player(id: 'a', name: 'Ali', rating: 5, number: 10),
+        Player(id: 'v', name: 'Veli', rating: 4, number: 10),
+        Player(id: 'c', name: 'Can', rating: 3, number: 2),
+      ]);
+
+      // Sırada önce gelen (puanı yüksek) Ali #10'u korur. Veli, takımda
+      // kimsenin kullanmadığı en küçük numarayı alır (1 ve 2 dolu).
+      expect(squad.jerseyNumbers, {'k': 1, 'a': 10, 'v': 3, 'c': 2});
+      expect(squad.jerseyNumbers.values.toSet(), hasLength(4));
+      final temporary = squad.players.where(squad.hasTemporaryNumber);
+      expect(temporary.map((p) => p.id), ['v']);
+    });
+  });
 }

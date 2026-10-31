@@ -59,3 +59,25 @@ String withGenitive(String name) {
   final buffer = suffixVowels.containsKey(letters.last) ? 'n' : '';
   return "${name.trim()}'$buffer${suffixVowels[lastVowel]}n";
 }
+
+/// İsme Türkçe "-de/-da/-te/-ta" ekini ekler: "Ahmet'te", "Ali'de",
+/// "Can'da", "Burak'ta".
+String withLocative(String name) {
+  final trimmed = name.trim();
+  if (trimmed.isEmpty) return name;
+
+  // Son ünlü inceyse -de, kalınsa -da.
+  const frontVowels = 'eiöüEİÖÜ';
+  const backVowels = 'aıouAIOU';
+  final letters = trimmed.split('');
+  final lastVowel = letters.lastWhere(
+    (c) => frontVowels.contains(c) || backVowels.contains(c),
+    orElse: () => 'e',
+  );
+  final vowel = frontVowels.contains(lastVowel) ? 'e' : 'a';
+
+  // Sert ünsüzle (f, s, t, k, ç, ş, h, p) biten isimde d yerine t.
+  const hardConsonants = 'fstkçşhpFSTKÇŞHP';
+  final consonant = hardConsonants.contains(letters.last) ? 't' : 'd';
+  return "$trimmed'$consonant$vowel";
+}

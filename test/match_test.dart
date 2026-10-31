@@ -26,6 +26,7 @@ Match sampleMatch({String id = 'm1', DateTime? date}) {
         playerId: 'p2',
         playerName: 'Mehmet',
         team: PlayerMatchStat.blue,
+        number: 10,
         goals: 2,
         assists: 1,
       ),
@@ -65,6 +66,9 @@ void main() {
     expect(striker.playedGoalkeeper, isFalse);
     expect(striker.goals, 2);
     expect(striker.assists, 1);
+    expect(striker.number, 10);
+    // Numarasız eski kayıt: 0.
+    expect(keeper.number, 0);
   });
 
   test('eksik veya bozuk alanlarda 0 kullanılıyor, çökmüyor', () {

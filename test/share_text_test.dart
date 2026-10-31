@@ -45,4 +45,29 @@ void main() {
       'KickOff ile oluşturuldu',
     );
   });
+
+  test('forma numaraları ismin yanında yazar', () {
+    const numbered = TeamResult(
+      teamA: [
+        Player(
+          id: '1',
+          name: 'Ahmet',
+          rating: 4,
+          isGoalkeeper: true,
+          number: 1,
+        ),
+        Player(id: '2', name: 'Mehmet', rating: 5, number: 10),
+      ],
+      teamB: [Player(id: '3', name: 'Can', rating: 3, number: 7)],
+    );
+
+    final lines = buildShareText(numbered).split('\n');
+    expect(lines, contains('🧤 Ahmet #1'));
+    expect(lines, contains('- Mehmet #10'));
+    expect(lines, contains('- Can #7'));
+
+    // Maç içinde değişen numara verilirse o yazar.
+    final changed = buildShareText(numbered, numbers: {'3': 9}).split('\n');
+    expect(changed, contains('- Can #9'));
+  });
 }

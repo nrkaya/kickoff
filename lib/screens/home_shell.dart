@@ -32,10 +32,7 @@ class _HomeShellState extends State<HomeShell> {
           });
         },
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.people),
-            label: 'Oyuncular',
-          ),
+          NavigationDestination(icon: Icon(Icons.people), label: 'Oyuncular'),
           NavigationDestination(
             icon: Icon(Icons.sports_soccer),
             label: 'Maç Kur',

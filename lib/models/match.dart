@@ -10,6 +10,9 @@ class PlayerMatchStat {
 
   /// [red] ya da [blue].
   final String team;
+
+  /// Maçtaki forma numarası. 0: bilinmiyor (numaralardan önceki kayıt).
+  final int number;
   final bool playedGoalkeeper;
 
   // Saha oyuncusu
@@ -24,6 +27,7 @@ class PlayerMatchStat {
     required this.playerId,
     required this.playerName,
     required this.team,
+    this.number = 0,
     this.playedGoalkeeper = false,
     this.goals = 0,
     this.assists = 0,
@@ -35,6 +39,7 @@ class PlayerMatchStat {
     String? playerId,
     String? playerName,
     String? team,
+    int? number,
     bool? playedGoalkeeper,
     int? goals,
     int? assists,
@@ -45,6 +50,7 @@ class PlayerMatchStat {
       playerId: playerId ?? this.playerId,
       playerName: playerName ?? this.playerName,
       team: team ?? this.team,
+      number: number ?? this.number,
       playedGoalkeeper: playedGoalkeeper ?? this.playedGoalkeeper,
       goals: goals ?? this.goals,
       assists: assists ?? this.assists,
@@ -58,6 +64,7 @@ class PlayerMatchStat {
       'playerId': playerId,
       'playerName': playerName,
       'team': team,
+      'number': number,
       'playedGoalkeeper': playedGoalkeeper,
       'goals': goals,
       'assists': assists,
@@ -72,6 +79,7 @@ class PlayerMatchStat {
       playerId: _string(json['playerId']),
       playerName: _string(json['playerName']),
       team: json['team'] == blue ? blue : red,
+      number: _count(json['number']).clamp(0, 99),
       playedGoalkeeper: json['playedGoalkeeper'] == true,
       goals: _count(json['goals']),
       assists: _count(json['assists']),
