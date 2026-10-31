@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../models/player.dart';
 import '../services/player_numbers.dart';
 import '../theme/app_colors.dart';
-import '../utils/initials.dart';
 import '../utils/turkish.dart';
 import '../widgets/player_avatar.dart';
 import '../widgets/primary_button.dart';
@@ -81,7 +80,10 @@ class _PlayerFormSheetState extends State<PlayerFormSheet> {
   String? _warningFor(int? number) {
     if (number == null) return null;
     final owner = _others.where((p) => p.number == number).firstOrNull;
-    return owner == null ? null : '#$number ${withLocative(owner.name)} var.';
+    // İsme ek getirilmez; "Alp'ın" gibi yanlış ek çıkmasın.
+    return owner == null
+        ? null
+        : '#$number numara zaten ${owner.name} tarafından kullanılıyor';
   }
 
   void _onNumberChanged(String text) {
