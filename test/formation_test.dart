@@ -42,21 +42,41 @@ void main() {
   });
 
   test(
-    'konumlar: kaleci altta ortada, sıralar 0.25–0.85, oyuncular 0.15–0.85',
+    'konumlar: kaleci altta ortada, sıralar 0.30–0.85, oyuncular 0.15–0.85',
     () {
       final spots = positions(const Formation([2, 3, 1]));
 
       expect(spots.first, const Offset(0.5, 0.06));
       // Savunma (2 kişi)
-      expect(spots[1], const Offset(0.15, 0.25));
-      expect(spots[2], const Offset(0.85, 0.25));
+      expect(spots[1], const Offset(0.15, 0.30));
+      expect(spots[2], const Offset(0.85, 0.30));
       // Orta saha (3 kişi)
-      expect(spots[3].dy, closeTo(0.55, 1e-9));
+      expect(spots[3].dy, closeTo(0.575, 1e-9));
       expect(spots[4].dx, closeTo(0.5, 1e-9));
       // Hücum (tek kişi ortada)
       expect(spots[6], const Offset(0.5, 0.85));
     },
   );
+
+  test('kalecinin önündeki oyuncu adını kapatacak kadar yakın değil', () {
+    // Tam sahada rozet ve altındaki ad yaklaşık 0.24 yarı saha boyu yer
+    // tutar; kaleciyle aynı hizadaki oyuncu en az bu kadar önde olmalı.
+    for (var fieldPlayers = 1; fieldPlayers <= 15; fieldPlayers++) {
+      for (final formation in Formation.presetsFor(fieldPlayers)) {
+        final spots = positions(formation);
+        final keeper = spots.first;
+        for (final spot in spots.skip(1)) {
+          if ((spot.dx - keeper.dx).abs() < 0.2) {
+            expect(
+              spot.dy - keeper.dy,
+              greaterThanOrEqualTo(0.24 - 1e-9),
+              reason: formation.name,
+            );
+          }
+        }
+      }
+    }
+  });
 
   group('kaleci seçimi', () {
     const keeperA = Player(
@@ -120,8 +140,8 @@ void main() {
       expect(squad.playerPositions.keys.toSet(), {'k', 'a', 'v', 'c', 'e'});
       expect(squad.playerPositions['k'], const Offset(0.5, 0.06));
       // Savunmadan hücuma puan sırasıyla: önce Ali ve Veli.
-      expect(squad.playerPositions['a'], const Offset(0.15, 0.25));
-      expect(squad.playerPositions['v'], const Offset(0.85, 0.25));
+      expect(squad.playerPositions['a'], const Offset(0.15, 0.30));
+      expect(squad.playerPositions['v'], const Offset(0.85, 0.30));
     });
 
     test('diziliş değişince konumlar yeni dizilişe göre güncellenir', () {
@@ -131,7 +151,7 @@ void main() {
       squad.applyFormation(formation);
 
       expect(squad.formation, formation);
-      expect(squad.playerPositions['a'], const Offset(0.5, 0.25));
+      expect(squad.playerPositions['a'], const Offset(0.5, 0.30));
       expect(squad.playerPositions['e'], const Offset(0.5, 0.85));
     });
 
@@ -141,7 +161,7 @@ void main() {
 
       squad.resetPositions();
 
-      expect(squad.playerPositions['a'], const Offset(0.15, 0.25));
+      expect(squad.playerPositions['a'], const Offset(0.15, 0.30));
     });
 
     test('kalecisi olmayan takımda kaleye geçen oyuncu 1 numara', () {

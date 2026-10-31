@@ -94,6 +94,10 @@ class Formation {
 /// `y = 1` orta çizgi.
 List<Offset> positions(Formation f) {
   const goalkeeper = Offset(0.5, 0.06);
+  // Planda 0.25'ti. Kalecinin tam önündeki oyuncu kalecinin adını
+  // kapatıyordu; ilk sıra biraz daha önde başlar.
+  const firstRowY = 0.30;
+  const lastRowY = 0.85;
   final rowCount = f.rows.length;
 
   return [
@@ -102,7 +106,7 @@ List<Offset> positions(Formation f) {
       for (var i = 0; i < f.rows[row]; i++)
         Offset(
           _spread(i, f.rows[row], 0.15, 0.85),
-          _spread(row, rowCount, 0.25, 0.85),
+          _spread(row, rowCount, firstRowY, lastRowY),
         ),
   ];
 }
@@ -111,7 +115,9 @@ List<Offset> positions(Formation f) {
 /// Tek eleman varsa ortada durur.
 double _spread(int index, int count, double start, double end) {
   if (count == 1) return (start + end) / 2;
-  return start + index * (end - start) / (count - 1);
+  // Uçlar tam start ve end çıksın diye ağırlıklı ortalama.
+  final t = index / (count - 1);
+  return start * (1 - t) + end * t;
 }
 
 /// Bir takımın kalecisi ve saha oyuncuları.
