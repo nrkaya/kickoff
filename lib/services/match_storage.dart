@@ -38,6 +38,10 @@ class MatchStorage {
     );
   }
 
+  static Future<void> deleteMatch(String id) {
+    return _update((matches) => matches.where((m) => m.id != id).toList());
+  }
+
   // Değişiklikler sırayla yapılır: aynı anda iki değişiklik gelirse biri
   // diğerinin kaydının üstüne eski listeyi yazmasın.
   static Future<void> _queue = Future.value();
