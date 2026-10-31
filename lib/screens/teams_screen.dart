@@ -13,12 +13,16 @@ import '../models/player.dart';
 import '../models/team_result.dart';
 import '../services/share_text.dart';
 import '../services/team_balancer.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
+import '../theme/app_theme.dart';
 import '../utils/initials.dart';
 import '../widgets/pitch_painter.dart';
+import '../widgets/app_card.dart';
 import '../widgets/number_tag.dart';
 import '../widgets/player_token.dart';
+import '../widgets/primary_button.dart';
 import '../widgets/star_rating.dart';
-import '../widgets/team_colors.dart';
 import 'match_record_screen.dart';
 
 /// Rozet çapı: tam sahada küçük, yarı sahada büyük.
@@ -69,6 +73,15 @@ class _TeamsScreenState extends State<TeamsScreen> {
   /// Görsel alınırken true: skor tabelası puanları göstermez.
   bool _forShare = false;
 
+  /// "Yeniden Karıştır" ikonunun dönüşü: her basışta bir tur.
+  double _shuffleTurns = 0;
+
+  /// Alttaki ikincil butonlar: sahaya yer kalsın diye biraz alçak.
+  static final _secondaryButtonStyle = OutlinedButton.styleFrom(
+    minimumSize: const Size(0, 48),
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+  );
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +96,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
   }
 
   Future<void> _reshuffle() async {
+    // İkon 360° döner ve telefon titrer.
+    HapticFeedback.mediumImpact();
+    setState(() => _shuffleTurns += 1);
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -93,7 +110,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Vazgeç'),
           ),
-          FilledButton(
+          TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Karıştır'),
           ),
@@ -243,8 +260,8 @@ class _TeamsScreenState extends State<TeamsScreen> {
           physics: const NeverScrollableScrollPhysics(),
           children: [
             _buildMatchTab(),
-            _buildTeamTab(_redSquad, redTeamColor),
-            _buildTeamTab(_blueSquad, blueTeamColor),
+            _buildTeamTab(_redSquad, context.appColors.red),
+            _buildTeamTab(_blueSquad, context.appColors.blue),
           ],
         ),
         bottomNavigationBar: SafeArea(
@@ -257,9 +274,19 @@ class _TeamsScreenState extends State<TeamsScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
+                        style: _secondaryButtonStyle,
                         onPressed: _reshuffle,
-                        icon: const Icon(Icons.shuffle),
-                        label: const Text('Yeniden Karıştır'),
+                        icon: AnimatedRotation(
+                          turns: _shuffleTurns,
+                          duration: AppMotion.of(context, AppMotion.slow),
+                          curve: Curves.easeOutBack,
+                          child: const Icon(Icons.shuffle_rounded),
+                        ),
+                        // Dar ekranda yazı tek satıra sığacak kadar küçülür.
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Yeniden Karıştır'),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -267,10 +294,11 @@ class _TeamsScreenState extends State<TeamsScreen> {
                       // Builder: sekme denetleyicisine (DefaultTabController)
                       // buradan ulaşılır.
                       child: Builder(
-                        builder: (context) => FilledButton.tonalIcon(
+                        builder: (context) => OutlinedButton.icon(
+                          style: _secondaryButtonStyle,
                           onPressed: () =>
                               _showShareMenu(DefaultTabController.of(context)),
-                          icon: const Icon(Icons.share),
+                          icon: const Icon(Icons.share_rounded),
                           label: const Text('Paylaş'),
                         ),
                       ),
@@ -278,13 +306,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _recordMatch,
-                    icon: const Icon(Icons.scoreboard),
-                    label: const Text('Maçı Kaydet'),
-                  ),
+                PrimaryButton(
+                  label: 'Maçı Kaydet',
+                  icon: Icons.scoreboard_rounded,
+                  onPressed: _recordMatch,
                 ),
               ],
             ),
@@ -327,7 +352,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
                             _Placement(
                               _redSquad,
                               player,
-                              redTeamColor,
+                              context.appColors.red,
                               _toBottomHalf(
                                 _redSquad.playerPositions[player.id]!,
                               ),
@@ -336,7 +361,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
                             _Placement(
                               _blueSquad,
                               player,
-                              blueTeamColor,
+                              context.appColors.blue,
                               _toTopHalf(
                                 _blueSquad.playerPositions[player.id]!,
                               ),
@@ -360,46 +385,88 @@ class _TeamsScreenState extends State<TeamsScreen> {
   /// Yarı saha konumunu tam sahanın üst yarısına aynalar.
   Offset _toTopHalf(Offset p) => Offset(p.dx, 1 - p.dy / 2);
 
-  /// Paylaşılan görselde ([_forShare]) puanlar görünmez: toplamların
-  /// yerine sadece takım adları ve dizilişler kalır.
+  /// Skor tabelası kartı: solda Kırmızı, sağda Mavi. Paylaşılan görselde
+  /// ([_forShare]) puanlar görünmez, sadece takım adları ve dizilişler kalır.
   Widget _buildScoreboard() {
-    final textTheme = Theme.of(context).textTheme;
+    final colors = context.appColors;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '🔴 Kırmızı',
-                  textAlign: TextAlign.right,
-                  style: textTheme.titleMedium,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  _forShare ? '—' : '${_result.totalA} — ${_result.totalB}',
-                  style: textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              Expanded(child: Text('Mavi 🔵', style: textTheme.titleMedium)),
-            ],
+          Expanded(
+            child: _buildScoreSide(
+              name: 'Kırmızı',
+              color: colors.red,
+              formation: _redSquad.formation.name,
+              total: _result.totalA,
+              alignEnd: false,
+            ),
           ),
           Text(
-            '${_redSquad.formation.name} vs ${_blueSquad.formation.name}',
-            style: textTheme.bodySmall,
+            'VS',
+            style: AppTheme.condensed(fontSize: 16, color: colors.textMuted),
+          ),
+          Expanded(
+            child: _buildScoreSide(
+              name: 'Mavi',
+              color: colors.blue,
+              formation: _blueSquad.formation.name,
+              total: _result.totalB,
+              alignEnd: true,
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildScoreSide({
+    required String name,
+    required Color color,
+    required String formation,
+    required int total,
+    required bool alignEnd,
+  }) {
+    final colors = context.appColors;
+
+    return Column(
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          turkishUpperCase(name),
+          style: AppTheme.condensed(
+            fontSize: 20,
+            color: color,
+            letterSpacing: 1,
+          ),
+        ),
+        Text(
+          formation,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: colors.textMuted),
+        ),
+        if (!_forShare)
+          // Toplam puan 0'dan sayarak artar; yeniden karıştırınca baştan.
+          TweenAnimationBuilder<double>(
+            key: ValueKey(_result),
+            tween: Tween(begin: 0, end: total.toDouble()),
+            duration: AppMotion.of(context, const Duration(milliseconds: 600)),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, _) => Text(
+              '${value.round()}',
+              style: AppTheme.condensed(
+                fontSize: 40,
+                fontWeight: FontWeight.w800,
+                color: colors.textPrimary,
+                height: 1.1,
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -522,7 +589,12 @@ class _TeamsScreenState extends State<TeamsScreen> {
           clipBehavior: Clip.none,
           children: [
             Positioned.fill(
-              child: CustomPaint(painter: PitchPainter(halfOnly: halfOnly)),
+              child: CustomPaint(
+                painter: PitchPainter(
+                  halfOnly: halfOnly,
+                  colors: context.appColors,
+                ),
+              ),
             ),
             for (final p in ordered)
               AnimatedPositioned(
@@ -725,13 +797,7 @@ class _JerseyNumberSheetState extends State<_JerseyNumberSheet> {
               onSubmitted: (_) => _save(),
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _save,
-                child: const Text('Kaydet'),
-              ),
-            ),
+            PrimaryButton(label: 'Kaydet', onPressed: _save),
           ],
         ),
       ),

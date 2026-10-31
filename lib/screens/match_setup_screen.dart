@@ -3,9 +3,15 @@ import 'package:flutter/material.dart';
 import '../models/player.dart';
 import '../services/player_storage.dart';
 import '../services/team_balancer.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
+import '../widgets/app_card.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/number_tag.dart';
+import '../widgets/player_avatar.dart';
+import '../widgets/primary_button.dart';
 import '../widgets/star_rating.dart';
 import 'teams_screen.dart';
-import '../widgets/number_tag.dart';
 
 class MatchSetupScreen extends StatefulWidget {
   const MatchSetupScreen({super.key});
@@ -18,6 +24,9 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
   List<Player> _players = [];
   final Set<String> _selectedIds = {};
   bool _isLoading = true;
+
+  /// "Takımları Kur"a basıldı, takımlar kuruluyor.
+  bool _isBalancing = false;
 
   // HomeShell sekme değişince bu ekranı yeniden oluşturur. Bu yüzden
   // Oyuncular sekmesindeki değişiklikler burada hep güncel görünür.
@@ -53,15 +62,37 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
     });
   }
 
-  void _buildTeams() {
+  void _toggle(Player player) {
+    setState(() {
+      if (!_selectedIds.remove(player.id)) _selectedIds.add(player.id);
+    });
+  }
+
+  Future<void> _buildTeams() async {
+    setState(() => _isBalancing = true);
+    // Algoritma anında çalışıyor; bu kısa bekleme sadece "dengeleniyor"
+    // hissi için. Animasyonlar kapalıysa beklenmez.
+    if (!AppMotion.reduced(context)) {
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+    }
+    if (!mounted) return;
+
     final selected = _selectedPlayers;
     final result = TeamBalancer.balance(selected);
-    Navigator.push(
+    setState(() => _isBalancing = false);
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => TeamsScreen(players: selected, result: result),
       ),
     );
+  }
+
+  /// "12 oyuncu · 6v6"; tek sayıda "7v6".
+  String get _summary {
+    final count = _selectedIds.length;
+    if (count < 2) return '$count oyuncu seçildi';
+    return '$count oyuncu · ${(count + 1) ~/ 2}v${count ~/ 2}';
   }
 
   @override
@@ -71,14 +102,16 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
       body: _buildBody(),
       bottomNavigationBar: _players.isEmpty
           ? null
-          : Padding(
-              padding: const EdgeInsets.all(16),
-              child: FilledButton.icon(
-                onPressed: _selectedIds.length < 2 ? null : _buildTeams,
-                icon: const Icon(Icons.groups),
-                label: const Text('Takımları Kur'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: PrimaryButton(
+                  label: 'Takımları Kur',
+                  icon: Icons.groups_rounded,
+                  loading: _isBalancing,
+                  loadingLabel: 'Dengeleniyor…',
+                  loadingIndicator: const _SpinningBall(),
+                  onPressed: _selectedIds.length < 2 ? null : _buildTeams,
                 ),
               ),
             ),
@@ -91,17 +124,15 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
     }
 
     if (_players.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Önce Oyuncular sekmesinden oyuncu ekle.',
-            textAlign: TextAlign.center,
-          ),
-        ),
+      return const EmptyState(
+        icon: Icons.sports_soccer_rounded,
+        title: 'Henüz oyuncu yok',
+        message: 'Önce Oyuncular sekmesinden oyuncu ekle.',
       );
     }
 
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
     final selectedGoalkeepers = _selectedPlayers
         .where((p) => p.isGoalkeeper)
         .length;
@@ -109,15 +140,10 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+          padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
           child: Row(
             children: [
-              Expanded(
-                child: Text(
-                  '${_selectedIds.length} oyuncu seçildi',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
+              Expanded(child: Text(_summary, style: textTheme.titleMedium)),
               TextButton(
                 onPressed: _toggleAll,
                 child: Text(_allSelected ? 'Seçimi Temizle' : 'Tümünü Seç'),
@@ -125,63 +151,123 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
             ],
           ),
         ),
-        if (selectedGoalkeepers < 2) _buildGoalkeeperWarning(),
-        const Divider(),
+        if (selectedGoalkeepers < 2)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline_rounded, size: 16, color: colors.gold),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Kaleci sayısı 2\'den az, takımlardan biri kalecisiz olabilir.',
+                    style: textTheme.bodySmall?.copyWith(color: colors.gold),
+                  ),
+                ),
+              ],
+            ),
+          ),
         Expanded(
-          child: ListView.builder(
+          child: GridView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              mainAxisExtent: 128,
+            ),
             itemCount: _players.length,
-            itemBuilder: (context, index) => _buildPlayerTile(_players[index]),
+            itemBuilder: (context, index) => _buildPlayerCard(_players[index]),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildGoalkeeperWarning() {
-    // Açık temada koyu, koyu temada açık turuncu: iki temada da okunsun.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = isDark ? Colors.orange.shade300 : Colors.orange.shade800;
+  Widget _buildPlayerCard(Player player) {
+    final colors = context.appColors;
+    final selected = _selectedIds.contains(player.id);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-      child: Row(
-        children: [
-          Icon(Icons.info_outline, size: 16, color: color),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              'Kaleci sayısı 2\'den az, takımlardan biri kalecisiz olabilir.',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: color),
+    // Seçili kart: vurgu kenarlığı, onay işareti ve hafif büyüme.
+    return AnimatedScale(
+      scale: selected ? 1.03 : 1,
+      duration: AppMotion.of(context, AppMotion.fast),
+      child: AppCard(
+        padding: const EdgeInsets.all(12),
+        borderColor: selected ? colors.accent : null,
+        borderWidth: selected ? 2 : 1,
+        onTap: () => _toggle(player),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PlayerAvatar(
+                  name: player.name,
+                  isGoalkeeper: player.isGoalkeeper,
+                  size: 40,
+                ),
+                const Spacer(),
+                AnimatedSwitcher(
+                  duration: AppMotion.of(context, AppMotion.fast),
+                  child: selected
+                      ? Icon(
+                          Icons.check_circle_rounded,
+                          key: const ValueKey('secili'),
+                          color: colors.accent,
+                          semanticLabel: 'Seçili',
+                        )
+                      : Icon(
+                          Icons.radio_button_unchecked_rounded,
+                          key: const ValueKey('secili-degil'),
+                          color: colors.outline,
+                        ),
+                ),
+              ],
             ),
-          ),
-        ],
+            const Spacer(),
+            NameWithNumber(
+              name: player.name,
+              number: player.number,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 2),
+            StarRating(rating: player.rating, size: 14),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildPlayerTile(Player player) {
-    return CheckboxListTile(
-      value: _selectedIds.contains(player.id),
-      onChanged: (checked) {
-        setState(() {
-          if (checked == true) {
-            _selectedIds.add(player.id);
-          } else {
-            _selectedIds.remove(player.id);
-          }
-        });
-      },
-      controlAffinity: ListTileControlAffinity.leading,
-      title: NameWithNumber(name: player.name, number: player.number),
-      subtitle: StarRating(rating: player.rating, size: 16),
-      secondary: player.isGoalkeeper
-          ? Icon(
-              Icons.shield,
-              color: Theme.of(context).colorScheme.primary,
-              semanticLabel: 'Kaleci',
-            )
-          : null,
+/// "Dengeleniyor…" sırasında dönen top.
+class _SpinningBall extends StatefulWidget {
+  const _SpinningBall();
+
+  @override
+  State<_SpinningBall> createState() => _SpinningBallState();
+}
+
+class _SpinningBallState extends State<_SpinningBall>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RotationTransition(
+      turns: _controller,
+      child: const Icon(Icons.sports_soccer_rounded),
     );
   }
 }

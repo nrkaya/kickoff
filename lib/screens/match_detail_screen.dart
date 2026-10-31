@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../models/match.dart';
 import '../services/match_storage.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../utils/dates.dart';
 import '../utils/initials.dart';
+import '../widgets/app_card.dart';
+import '../widgets/number_tag.dart';
+import '../widgets/player_avatar.dart';
 import '../widgets/team_colors.dart';
 import 'match_record_screen.dart';
-import '../widgets/number_tag.dart';
 
 /// Kayıtlı bir maçın skoru ve oyuncu istatistikleri. Düzenlenebilir,
 /// silinebilir. Silinirse true ile geri döner.
@@ -52,7 +56,7 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Vazgeç'),
           ),
-          FilledButton(
+          TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Sil'),
           ),
@@ -73,105 +77,160 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(formatMatchDate(_match.date)),
+        title: const Text('Maç Detayı'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit),
+            icon: const Icon(Icons.edit_rounded),
             tooltip: 'Düzenle',
             onPressed: _edit,
           ),
           IconButton(
-            icon: const Icon(Icons.delete),
+            icon: const Icon(Icons.delete_rounded),
             tooltip: 'Sil',
             onPressed: _delete,
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           _buildScoreboard(),
-          for (final team in [PlayerMatchStat.red, PlayerMatchStat.blue])
-            ..._buildTeam(team),
+          for (final team in [PlayerMatchStat.red, PlayerMatchStat.blue]) ...[
+            const SizedBox(height: 12),
+            _buildTeam(team),
+          ],
         ],
       ),
     );
   }
 
   Widget _buildScoreboard() {
-    final textTheme = Theme.of(context).textTheme;
-    TextStyle? teamStyle(Color color) => textTheme.titleLarge?.copyWith(
-      color: color,
-      fontWeight: FontWeight.bold,
+    final colors = context.appColors;
+    final scoreStyle = AppTheme.condensed(
+      fontSize: 56,
+      fontWeight: FontWeight.w800,
+      color: colors.textPrimary,
+      height: 1,
     );
 
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
+    Widget side(String name, Color color, String formation) {
+      return Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Kırmızı',
-                  textAlign: TextAlign.right,
-                  style: teamStyle(redTeamColor),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  '${_match.redScore} — ${_match.blueScore}',
-                  style: textTheme.displaySmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              Expanded(child: Text('Mavi', style: teamStyle(blueTeamColor))),
-            ],
+          Text(
+            turkishUpperCase(name),
+            style: AppTheme.condensed(
+              fontSize: 18,
+              color: color,
+              letterSpacing: 1,
+            ),
           ),
           Text(
-            '${_match.redFormation} vs ${_match.blueFormation}',
-            style: textTheme.bodySmall,
+            formation,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.textMuted),
+          ),
+        ],
+      );
+    }
+
+    return AppCard(
+      child: Column(
+        children: [
+          Text(
+            formatMatchDate(_match.date),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: colors.textMuted),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: side('Kırmızı', colors.red, _match.redFormation)),
+              Text(
+                '${_match.redScore} — ${_match.blueScore}',
+                style: scoreStyle,
+              ),
+              Expanded(child: side('Mavi', colors.blue, _match.blueFormation)),
+            ],
           ),
         ],
       ),
     );
   }
 
-  List<Widget> _buildTeam(String team) {
+  Widget _buildTeam(String team) {
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
     // Kaleci en üstte.
     final stats = [
       ..._match.stats.where((s) => s.team == team && s.playedGoalkeeper),
       ..._match.stats.where((s) => s.team == team && !s.playedGoalkeeper),
     ];
 
-    return [
-      Container(
-        color: teamColor(team),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Text(
-          teamName(team),
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-      ),
-      for (final stat in stats)
-        ListTile(
-          leading: CircleAvatar(
-            backgroundColor: stat.playedGoalkeeper
-                ? Colors.yellow.shade600
-                : teamColor(team),
-            foregroundColor: stat.playedGoalkeeper
-                ? Colors.black
-                : Colors.white,
-            child: Text(initials(stat.playerName)),
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: teamColor(context, team),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                turkishUpperCase(teamName(team)),
+                style: AppTheme.condensed(
+                  fontSize: 20,
+                  color: teamColor(context, team),
+                  letterSpacing: 1,
+                ),
+              ),
+            ],
           ),
-          // Maç anındaki isim: oyuncu silinmiş olsa da görünür.
-          title: NameWithNumber(name: stat.playerName, number: stat.number),
-          subtitle: Text(_summary(stat)),
-        ),
-    ];
+          const SizedBox(height: 4),
+          for (final stat in stats)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  PlayerAvatar(
+                    name: stat.playerName,
+                    isGoalkeeper: stat.playedGoalkeeper,
+                    size: 36,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Maç anındaki isim: oyuncu silinmiş olsa da görünür.
+                        NameWithNumber(
+                          name: stat.playerName,
+                          number: stat.number,
+                          style: textTheme.titleSmall,
+                        ),
+                        Text(
+                          _summary(stat),
+                          style: textTheme.bodySmall?.copyWith(
+                            color: stat.playedGoalkeeper
+                                ? colors.gold
+                                : colors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   String _summary(PlayerMatchStat stat) {

@@ -5,11 +5,17 @@ import 'package:flutter/material.dart';
 import '../models/match.dart';
 import '../models/player.dart';
 import '../services/match_storage.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
+import '../theme/app_theme.dart';
 import '../utils/dates.dart';
 import '../utils/initials.dart';
+import '../widgets/app_card.dart';
 import '../widgets/counter.dart';
-import '../widgets/team_colors.dart';
 import '../widgets/number_tag.dart';
+import '../widgets/player_avatar.dart';
+import '../widgets/primary_button.dart';
+import '../widgets/team_colors.dart';
 
 const _red = PlayerMatchStat.red;
 const _blue = PlayerMatchStat.blue;
@@ -276,15 +282,17 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
             _buildScoreboard(),
             TextButton.icon(
               onPressed: _pickDate,
-              icon: const Icon(Icons.calendar_today),
+              icon: const Icon(Icons.calendar_today_rounded),
               label: Text(formatMatchDate(_date)),
             ),
-            const Divider(height: 1),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                 children: [
-                  for (final team in _teams) ..._buildTeamSection(team),
+                  for (final team in _teams) ...[
+                    _buildTeamCard(team),
+                    const SizedBox(height: 12),
+                  ],
                 ],
               ),
             ),
@@ -292,14 +300,11 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
         ),
         bottomNavigationBar: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: FilledButton.icon(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: PrimaryButton(
+              label: 'Kaydet',
+              icon: Icons.save_rounded,
               onPressed: _save,
-              icon: const Icon(Icons.save),
-              label: const Text('Kaydet'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
             ),
           ),
         ),
@@ -307,40 +312,48 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
     );
   }
 
+  /// Büyük skor: "4 — 3". Rakam değişince kısa bir büyüyüp küçülür.
   Widget _buildScoreboard() {
-    final textTheme = Theme.of(context).textTheme;
-    TextStyle? teamStyle(Color color) => textTheme.titleLarge?.copyWith(
-      color: color,
-      fontWeight: FontWeight.bold,
-    );
+    final colors = context.appColors;
+
+    Widget side(String name, Color color, int score) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            turkishUpperCase(name),
+            style: AppTheme.condensed(
+              fontSize: 16,
+              color: color,
+              letterSpacing: 1.2,
+            ),
+          ),
+          _PoppingScore(score: score),
+        ],
+      );
+    }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Expanded(
-            child: Text(
-              'Kırmızı',
-              textAlign: TextAlign.right,
-              style: teamStyle(redTeamColor),
-            ),
-          ),
+          Expanded(child: side('Kırmızı', colors.red, _score(_red))),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.only(bottom: 10),
             child: Text(
-              '${_score(_red)} — ${_score(_blue)}',
-              style: textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              '—',
+              style: AppTheme.condensed(fontSize: 40, color: colors.textMuted),
             ),
           ),
-          Expanded(child: Text('Mavi', style: teamStyle(blueTeamColor))),
+          Expanded(child: side('Mavi', colors.blue, _score(_blue))),
         ],
       ),
     );
   }
 
-  List<Widget> _buildTeamSection(String team) {
+  Widget _buildTeamCard(String team) {
+    final colors = context.appColors;
     final keeper = _keeperIndex(team);
     final fieldIndexes = [
       for (var i = 0; i < _stats.length; i++)
@@ -348,120 +361,145 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
     ];
     final goals = _goals(team);
     final assists = _assists(team);
-    final labelStyle = Theme.of(context).textTheme.labelSmall;
+    final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: colors.textMuted,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1,
+    );
 
-    return [
-      Container(
-        color: teamColor(team),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Text(
-          teamName(team),
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-      ),
-      if (keeper != -1) _buildKeeperRow(keeper),
-      if (fieldIndexes.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Row(
+    return AppCard(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Expanded(child: Text('Saha oyuncuları', style: labelStyle)),
-              SizedBox(
-                width: 108,
-                child: Text(
-                  'Gol',
-                  textAlign: TextAlign.center,
-                  style: labelStyle,
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: teamColor(context, team),
+                  shape: BoxShape.circle,
                 ),
               ),
               const SizedBox(width: 8),
-              SizedBox(
-                width: 108,
-                child: Text(
-                  'Asist',
-                  textAlign: TextAlign.center,
-                  style: labelStyle,
+              Text(
+                turkishUpperCase(teamName(team)),
+                style: AppTheme.condensed(
+                  fontSize: 20,
+                  color: teamColor(context, team),
+                  letterSpacing: 1,
                 ),
               ),
             ],
           ),
-        ),
-      for (final index in fieldIndexes)
-        _buildFieldRow(index, canAssist: assists < goals),
-      // Asist sınırına gelindiyse ya da aşıldıysa (gol azaltılınca) uyarı.
-      if (assists > 0 && assists >= goals)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Text(
-            'Asist toplamı gol toplamını geçemez.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: assists > goals
-                  ? Theme.of(context).colorScheme.error
-                  : _warningColor(context),
+          const SizedBox(height: 12),
+          if (keeper != -1) _buildKeeperRow(keeper),
+          if (fieldIndexes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 12, 0, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      turkishUpperCase('Saha oyuncuları'),
+                      style: labelStyle,
+                    ),
+                  ),
+                  SizedBox(
+                    width: 112,
+                    child: Text(
+                      'GOL',
+                      textAlign: TextAlign.center,
+                      style: labelStyle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    width: 112,
+                    child: Text(
+                      turkishUpperCase('Asist'),
+                      textAlign: TextAlign.center,
+                      style: labelStyle,
+                    ),
+                  ),
+                ],
+              ),
             ),
+          for (final index in fieldIndexes)
+            _buildFieldRow(index, canAssist: assists < goals),
+          // Asist sınırına gelindiyse ya da aşıldıysa (gol azaltılınca) uyarı.
+          if (assists > 0 && assists >= goals)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+              child: Text(
+                'Asist toplamı gol toplamını geçemez.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: assists > goals ? colors.red : colors.gold,
+                ),
+              ),
+            ),
+          const Divider(height: 24),
+          Row(
+            children: [
+              const Expanded(child: Text('Kendi kalesine (rakibe yazılır)')),
+              Counter(
+                label: 'Kendi kalesine',
+                value: _ownGoals[team] ?? 0,
+                onChanged: (value) => _setOwnGoals(team, value),
+              ),
+            ],
           ),
-        ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: Row(
-          children: [
-            const Expanded(child: Text('Kendi kalesine (rakibe yazılır)')),
-            Counter(
-              label: 'Kendi kalesine',
-              value: _ownGoals[team] ?? 0,
-              onChanged: (value) => _setOwnGoals(team, value),
-            ),
-          ],
-        ),
+        ],
       ),
-    ];
+    );
   }
 
   Widget _buildKeeperRow(int index) {
+    final colors = context.appColors;
     final stat = _stats[index];
-    final labelStyle = Theme.of(context).textTheme.labelSmall;
+    final labelStyle = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: colors.textMuted);
 
     Widget captioned(String caption, Widget counter) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(caption, style: labelStyle),
+          const SizedBox(height: 2),
           counter,
         ],
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    // Kaleci satırı ince altın kenarlıkla ayrılır.
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: colors.gold.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(AppTheme.inputRadius),
+        border: Border.all(color: colors.gold),
+      ),
       child: Column(
         children: [
           Row(
             children: [
-              // Kaleci sarı rozetle gösterilir.
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: Colors.yellow.shade600,
-                child: Text(
-                  initials(stat.playerName),
-                  style: const TextStyle(
-                    color: Colors.black,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
+              PlayerAvatar(name: stat.playerName, isGoalkeeper: true, size: 32),
+              const SizedBox(width: 10),
               Expanded(
                 child: NameWithNumber(
                   name: stat.playerName,
                   number: stat.number,
                 ),
               ),
-              Text('Kaleci', style: labelStyle),
+              Text(
+                'Kaleci',
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: colors.gold, fontWeight: FontWeight.w700),
+              ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -474,7 +512,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
                       _updateStat(index, stat.copyWith(saves: value)),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               captioned(
                 'Yenen Gol',
                 Counter(
@@ -494,7 +532,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
     final stat = _stats[index];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      padding: const EdgeInsets.fromLTRB(4, 3, 0, 3),
       child: Row(
         children: [
           Expanded(
@@ -506,7 +544,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
             onChanged: (value) =>
                 _updateStat(index, stat.copyWith(goals: value)),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Counter(
             label: 'Asist',
             value: stat.assists,
@@ -518,11 +556,57 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
       ),
     );
   }
+}
 
-  Color _warningColor(BuildContext context) {
-    // Açık temada koyu, koyu temada açık turuncu: iki temada da okunsun.
-    return Theme.of(context).brightness == Brightness.dark
-        ? Colors.orange.shade300
-        : Colors.orange.shade800;
+/// Büyük skor rakamı. Değer değişince kısa bir büyüyüp küçülür
+/// (1.0 → 1.25 → 1.0); ekran ilk açılırken oynamaz.
+class _PoppingScore extends StatefulWidget {
+  final int score;
+
+  const _PoppingScore({required this.score});
+
+  @override
+  State<_PoppingScore> createState() => _PoppingScoreState();
+}
+
+class _PoppingScoreState extends State<_PoppingScore>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppMotion.medium,
+  );
+
+  @override
+  void didUpdateWidget(_PoppingScore oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.score != oldWidget.score && !AppMotion.reduced(context)) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) => Transform.scale(
+        scale: 1 + 0.25 * math.sin(math.pi * _controller.value),
+        child: child,
+      ),
+      child: Text(
+        '${widget.score}',
+        style: AppTheme.condensed(
+          fontSize: 64,
+          fontWeight: FontWeight.w800,
+          color: context.appColors.textPrimary,
+          height: 1,
+        ),
+      ),
+    );
   }
 }

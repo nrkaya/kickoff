@@ -5,11 +5,16 @@ import '../models/player.dart';
 import '../services/match_storage.dart';
 import '../services/player_storage.dart';
 import '../services/stats_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../utils/initials.dart';
+import '../widgets/app_card.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/number_tag.dart';
+import '../widgets/player_avatar.dart';
 import '../widgets/star_rating.dart';
 import 'player_card_sheet.dart';
 import 'player_form_sheet.dart';
-import '../widgets/number_tag.dart';
 
 class PlayersScreen extends StatefulWidget {
   const PlayersScreen({super.key});
@@ -22,6 +27,11 @@ class _PlayersScreenState extends State<PlayersScreen> {
   List<Player> _players = [];
   List<Match> _matches = [];
   bool _isLoading = true;
+  String _query = '';
+
+  /// Liste kaydırılınca "Oyuncu Ekle" butonu sadece ikona küçülür.
+  final _scrollController = ScrollController();
+  bool _fabExtended = true;
 
   /// Silinmiş ama Geri Al süresi dolmamış oyuncular. Geri alınmazlarsa
   /// maçlardaki istatistikleri de silinir.
@@ -30,6 +40,10 @@ class _PlayersScreenState extends State<PlayersScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(() {
+      final extended = _scrollController.offset <= 0;
+      if (extended != _fabExtended) setState(() => _fabExtended = extended);
+    });
     _loadPlayers();
   }
 
@@ -38,6 +52,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
     // Sekme değişince SnackBar kapanır ama sonucu gelmez; Geri Al artık
     // mümkün değil, bekleyen silmeleri tamamla.
     _pendingDeletions.forEach(MatchStorage.removePlayerStats);
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -57,6 +72,16 @@ class _PlayersScreenState extends State<PlayersScreen> {
     _players.sort(
       (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
     );
+  }
+
+  /// Arama metnine uyan oyuncular (büyük/küçük harf ve Türkçe harf farkı
+  /// gözetmeden).
+  List<Player> get _visiblePlayers {
+    final query = turkishLowerCase(_query.trim());
+    if (query.isEmpty) return _players;
+    return _players
+        .where((p) => turkishLowerCase(p.name).contains(query))
+        .toList();
   }
 
   Future<void> _openForm([Player? player]) async {
@@ -97,7 +122,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Vazgeç'),
           ),
-          FilledButton(
+          TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Sil'),
           ),
@@ -144,16 +169,33 @@ class _PlayersScreenState extends State<PlayersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+
     return Scaffold(
-      appBar: AppBar(title: Text('Oyuncular (${_players.length})')),
+      appBar: AppBar(
+        // Büyük başlık, yanında soluk renkle oyuncu sayısı.
+        title: Text.rich(
+          TextSpan(
+            children: [
+              const TextSpan(text: 'Oyuncular'),
+              TextSpan(
+                text: '  ${_players.length}',
+                style: TextStyle(color: colors.textMuted),
+              ),
+            ],
+          ),
+        ),
+      ),
       body: _buildBody(),
       // Liste yüklenmeden eklenen oyuncu, yüklenen listenin üstüne yazılmasın.
       floatingActionButton: _isLoading
           ? null
-          : FloatingActionButton(
+          : FloatingActionButton.extended(
               onPressed: () => _openForm(),
               tooltip: 'Oyuncu ekle',
-              child: const Icon(Icons.add),
+              isExtended: _fabExtended,
+              icon: const Icon(Icons.add),
+              label: Text(turkishUpperCase('Oyuncu Ekle')),
             ),
     );
   }
@@ -164,14 +206,12 @@ class _PlayersScreenState extends State<PlayersScreen> {
     }
 
     if (_players.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Henüz oyuncu yok. + ile ilk oyuncuyu ekle.',
-            textAlign: TextAlign.center,
-          ),
-        ),
+      return EmptyState(
+        icon: Icons.group_add_rounded,
+        title: 'Henüz oyuncu yok',
+        message: 'Halı saha kadronu kurmak için ilk oyuncuyu ekle.',
+        actionLabel: 'Oyuncu Ekle',
+        onAction: () => _openForm(),
       );
     }
 
@@ -179,69 +219,123 @@ class _PlayersScreenState extends State<PlayersScreen> {
       for (final career in allCareers(_players, _matches))
         career.playerId: career,
     };
+    final visible = _visiblePlayers;
 
-    return ListView.builder(
-      // Son satır + butonunun altında kalmasın.
-      padding: const EdgeInsets.only(bottom: 88),
-      itemCount: _players.length,
-      itemBuilder: (context, index) {
-        final player = _players[index];
-        return Dismissible(
-          key: ValueKey(player.id),
-          direction: DismissDirection.endToStart,
-          background: Container(
-            color: Theme.of(context).colorScheme.error,
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Icon(
-              Icons.delete,
-              color: Theme.of(context).colorScheme.onError,
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: TextField(
+            decoration: const InputDecoration(
+              hintText: 'Oyuncu ara',
+              prefixIcon: Icon(Icons.search_rounded),
             ),
+            textInputAction: TextInputAction.search,
+            onChanged: (value) => setState(() => _query = value),
           ),
-          confirmDismiss: (_) => _confirmDelete(player),
-          onDismissed: (_) => _deletePlayer(player),
-          child: _buildPlayerTile(player, careers[player.id]!),
-        );
-      },
+        ),
+        Expanded(
+          child: visible.isEmpty
+              ? EmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: 'Sonuç yok',
+                  message: '"${_query.trim()}" ile eşleşen oyuncu yok.',
+                )
+              : ListView.separated(
+                  controller: _scrollController,
+                  // Son satır + butonunun altında kalmasın.
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                  itemCount: visible.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final player = visible[index];
+                    return Dismissible(
+                      key: ValueKey(player.id),
+                      direction: DismissDirection.endToStart,
+                      background: _buildDeleteBackground(),
+                      confirmDismiss: (_) => _confirmDelete(player),
+                      onDismissed: (_) => _deletePlayer(player),
+                      child: _buildPlayerCard(player, careers[player.id]!),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 
-  Widget _buildPlayerTile(Player player, PlayerCareer career) {
-    final colorScheme = Theme.of(context).colorScheme;
+  Widget _buildDeleteBackground() {
+    final colors = context.appColors;
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: colors.red,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      ),
+      child: Icon(Icons.delete_rounded, color: colors.onTeam),
+    );
+  }
 
-    return ListTile(
-      leading: CircleAvatar(
-        child: Text(player.name.characters.first.toUpperCase()),
-      ),
-      title: NameWithNumber(name: player.name, number: player.number),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          StarRating(rating: player.rating, size: 16),
-          if (career.matches > 0)
-            Text(
-              '⚽ ${career.goals}  🅰️ ${career.assists}  '
-              '🏟️ ${career.matches} maç'
-              '${career.gkMatches > 0 ? '  🧤 ${career.saves} kurtarış' : ''}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-        ],
-      ),
-      trailing: player.isGoalkeeper
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.shield, color: colorScheme.primary, size: 20),
-                const SizedBox(width: 4),
-                Text('Kaleci', style: TextStyle(color: colorScheme.primary)),
-              ],
-            )
-          : null,
+  Widget _buildPlayerCard(Player player, PlayerCareer career) {
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
+
+    return AppCard(
+      padding: const EdgeInsets.all(12),
       onTap: () => _openForm(player),
       // Uzun basınca oyuncu kartı; normal dokunuş düzenleme formunu açar.
       onLongPress: () =>
           showPlayerCard(context, player: player, matches: _matches),
+      child: Row(
+        children: [
+          PlayerAvatar(name: player.name, isGoalkeeper: player.isGoalkeeper),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                NameWithNumber(
+                  name: player.name,
+                  number: player.number,
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                StarRating(rating: player.rating, size: 16),
+                if (career.matches > 0) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '⚽ ${career.goals}  🅰️ ${career.assists}  '
+                    '🏟️ ${career.matches} maç'
+                    '${career.gkMatches > 0 ? '  🧤 ${career.saves} kurtarış' : ''}',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (player.isGoalkeeper)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: ShapeDecoration(
+                color: colors.gold.withValues(alpha: 0.15),
+                shape: const StadiumBorder(),
+              ),
+              child: Text(
+                'Kaleci',
+                style: textTheme.labelMedium?.copyWith(
+                  color: colors.gold,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

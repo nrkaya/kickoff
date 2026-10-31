@@ -5,6 +5,9 @@ import '../models/player.dart';
 import '../services/player_numbers.dart';
 import '../theme/app_colors.dart';
 import '../utils/initials.dart';
+import '../widgets/player_avatar.dart';
+import '../widgets/primary_button.dart';
+import '../widgets/section_header.dart';
 import '../widgets/star_rating.dart';
 
 /// Formu açar. Kaydedilirse yeni ya da güncellenmiş oyuncuyu döndürür,
@@ -143,9 +146,23 @@ class _PlayerFormSheetState extends State<PlayerFormSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              isEditing ? 'Oyuncuyu Düzenle' : 'Yeni Oyuncu',
-              style: Theme.of(context).textTheme.titleLarge,
+            // İsim yazıldıkça güncellenen avatar önizlemesi.
+            Center(
+              child: ListenableBuilder(
+                listenable: _nameController,
+                builder: (context, _) => PlayerAvatar(
+                  name: _nameController.text,
+                  isGoalkeeper: _isGoalkeeper,
+                  size: 72,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Center(
+              child: Text(
+                isEditing ? 'Oyuncuyu Düzenle' : 'Yeni Oyuncu',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
             ),
             const SizedBox(height: 16),
             // İsim geniş, numara dar; yan yana.
@@ -198,27 +215,41 @@ class _PlayerFormSheetState extends State<PlayerFormSheet> {
                       ?.copyWith(color: context.appColors.gold),
                 ),
               ),
-            const SizedBox(height: 8),
-            Text('Puan', style: Theme.of(context).textTheme.titleSmall),
-            StarRating(
-              rating: _rating,
-              size: 32,
-              onChanged: (value) => setState(() => _rating = value),
-            ),
-            SwitchListTile(
-              title: const Text('Kaleci'),
-              contentPadding: EdgeInsets.zero,
-              value: _isGoalkeeper,
-              onChanged: (value) => setState(() => _isGoalkeeper = value),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _save,
-                child: const Text('Kaydet'),
+            const SectionHeader('Puan', padding: EdgeInsets.only(top: 8)),
+            Center(
+              child: StarRating(
+                rating: _rating,
+                size: 40,
+                onChanged: (value) => setState(() => _rating = value),
               ),
             ),
+            const SectionHeader(
+              'Mevki',
+              padding: EdgeInsets.only(top: 8, bottom: 8),
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    icon: Icon(Icons.directions_run_rounded),
+                    label: Text('Saha Oyuncusu'),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: Icon(Icons.sports_handball_rounded),
+                    label: Text('Kaleci'),
+                  ),
+                ],
+                selected: {_isGoalkeeper},
+                onSelectionChanged: (selection) {
+                  setState(() => _isGoalkeeper = selection.first);
+                },
+              ),
+            ),
+            const SizedBox(height: 24),
+            PrimaryButton(label: 'Kaydet', onPressed: _save),
           ],
         ),
       ),

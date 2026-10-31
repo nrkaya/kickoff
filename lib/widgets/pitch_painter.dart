@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
 /// Dikey futbol sahası çizer. Ölçüler gerçek saha oranlarından
 /// (68 m x 105 m) alınır, her şey saha genişliğine oranlıdır.
 ///
@@ -10,16 +12,14 @@ import 'package:flutter/material.dart';
 class PitchPainter extends CustomPainter {
   final bool halfOnly;
 
-  const PitchPainter({this.halfOnly = false});
+  /// Renkler temadan (`context.appColors`) gelir.
+  final AppColors colors;
+
+  const PitchPainter({required this.colors, this.halfOnly = false});
 
   /// Bu oranlarla `AspectRatio` içinde kullanılmalı (genişlik / yükseklik).
   static const double fullAspectRatio = 0.66;
   static const double halfAspectRatio = 1.3;
-
-  static const _outsideColor = Color(0xFF1E5631); // saha dışı, koyu yeşil
-  static const _lightGrass = Color(0xFF3F9A4D);
-  static const _darkGrass = Color(0xFF358A43);
-  static const _lineColor = Color(0xE6FFFFFF); // hafif saydam beyaz
 
   // Gerçek sahaya göre oranlar.
   static const _penaltyAreaWidth = 40.32 / 68;
@@ -50,7 +50,7 @@ class PitchPainter extends CustomPainter {
     final margin = field.left;
 
     // 1. Saha dışı zemin
-    canvas.drawRect(Offset.zero & size, Paint()..color = _outsideColor);
+    canvas.drawRect(Offset.zero & size, Paint()..color = colors.pitchOutside);
 
     // 2. Biçilmiş çim şeritleri. Yarı sahada orta çizginin üstünde
     // rakip yarının bir kısmı da görünsün diye şeritler en üste kadar uzar.
@@ -58,10 +58,10 @@ class PitchPainter extends CustomPainter {
 
     // 3. Çizgiler
     final line = Paint()
-      ..color = _lineColor
+      ..color = colors.pitchLine
       ..style = PaintingStyle.stroke
       ..strokeWidth = size.width * 0.008;
-    final dot = Paint()..color = _lineColor;
+    final dot = Paint()..color = colors.pitchLine;
 
     // Yarı sahada da ölçüler tam saha boyuna göre hesaplanır.
     final fullHeight = halfOnly ? field.height * 2 : field.height;
@@ -105,7 +105,8 @@ class PitchPainter extends CustomPainter {
           field.right,
           bottom,
         ),
-        Paint()..color = i.isEven ? _lightGrass : _darkGrass,
+        Paint()
+          ..color = i.isEven ? colors.pitchGrassLight : colors.pitchGrassDark,
       );
     }
   }
@@ -149,5 +150,5 @@ class PitchPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(PitchPainter oldDelegate) =>
-      oldDelegate.halfOnly != halfOnly;
+      oldDelegate.halfOnly != halfOnly || oldDelegate.colors != colors;
 }

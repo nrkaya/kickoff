@@ -6,9 +6,15 @@ import '../models/player.dart';
 import '../services/match_storage.dart';
 import '../services/player_storage.dart';
 import '../services/stats_service.dart';
-import '../utils/dates.dart';
-import 'match_detail_screen.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../utils/initials.dart';
+import '../widgets/app_card.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/number_tag.dart';
+import '../widgets/player_avatar.dart';
+import '../widgets/section_header.dart';
+import 'match_detail_screen.dart';
 
 enum _View { players, matches }
 
@@ -32,13 +38,6 @@ enum _Ranking {
     _Ranking.wins => career.wins,
   };
 }
-
-// İlk üç sıranın rozet renkleri.
-const _medalColors = [
-  Color(0xFFFFC107), // altın
-  Color(0xFFB0BEC5), // gümüş
-  Color(0xFFCD7F32), // bronz
-];
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -83,11 +82,8 @@ class _StatsScreenState extends State<StatsScreen> {
     await _load();
   }
 
-  String _nameOf(String playerId) =>
-      _players.firstWhere((p) => p.id == playerId).name;
-
-  int _numberOf(String playerId) =>
-      _players.firstWhere((p) => p.id == playerId).number;
+  Player _playerOf(String playerId) =>
+      _players.firstWhere((p) => p.id == playerId);
 
   @override
   Widget build(BuildContext context) {
@@ -103,38 +99,37 @@ class _StatsScreenState extends State<StatsScreen> {
     }
 
     if (_matches.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            "Henüz kayıtlı maç yok. Takımları kurup maç sonunda 'Maçı Kaydet'e bas.",
-            textAlign: TextAlign.center,
-          ),
-        ),
+      return const EmptyState(
+        icon: Icons.leaderboard_rounded,
+        title: 'Henüz kayıtlı maç yok',
+        message: "Takımları kurup maç sonunda 'Maçı Kaydet'e bas.",
       );
     }
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: SegmentedButton<_View>(
-            segments: const [
-              ButtonSegment(
-                value: _View.players,
-                icon: Icon(Icons.person),
-                label: Text('Oyuncular'),
-              ),
-              ButtonSegment(
-                value: _View.matches,
-                icon: Icon(Icons.history),
-                label: Text('Maçlar'),
-              ),
-            ],
-            selected: {_view},
-            onSelectionChanged: (selection) {
-              setState(() => _view = selection.first);
-            },
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<_View>(
+              segments: const [
+                ButtonSegment(
+                  value: _View.players,
+                  icon: Icon(Icons.person_rounded),
+                  label: Text('Oyuncular'),
+                ),
+                ButtonSegment(
+                  value: _View.matches,
+                  icon: Icon(Icons.history_rounded),
+                  label: Text('Maçlar'),
+                ),
+              ],
+              selected: {_view},
+              onSelectionChanged: (selection) {
+                setState(() => _view = selection.first);
+              },
+            ),
           ),
         ),
         Expanded(
@@ -147,14 +142,13 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   // ---------------------------------------------------------------------
-  // Oyuncular: sıralama tablosu ve kaleciler.
+  // Oyuncular: kürsü, sıralama listesi ve kaleciler.
 
   Widget _buildPlayersView() {
     final careers = allCareers(_players, _matches);
     int byName(PlayerCareer a, PlayerCareer b) =>
-        _nameOf(a.playerId)
-            .toLowerCase()
-            .compareTo(_nameOf(b.playerId).toLowerCase());
+        turkishLowerCase(_playerOf(a.playerId).name)
+            .compareTo(turkishLowerCase(_playerOf(b.playerId).name));
 
     // Maçı olanlar ölçüte göre, hiç oynamamışlar en sonda.
     final played = careers.where((c) => c.matches > 0).toList()
@@ -164,6 +158,13 @@ class _StatsScreenState extends State<StatsScreen> {
       });
     final unplayed = careers.where((c) => c.matches == 0).toList()
       ..sort(byName);
+
+    // Kürsüye ölçütte 0'dan büyük değeri olan ilk üç oyuncu çıkar.
+    final podium = played
+        .takeWhile((c) => _ranking.valueOf(c) > 0)
+        .take(3)
+        .toList();
+    final rest = played.skip(podium.length).toList();
 
     final keepers = careers.where((c) => c.gkMatches > 0).toList()
       ..sort((a, b) {
@@ -191,92 +192,211 @@ class _StatsScreenState extends State<StatsScreen> {
             ],
           ),
         ),
+        if (podium.isNotEmpty) _buildPodium(podium),
         const SizedBox(height: 8),
-        for (var i = 0; i < played.length; i++)
-          _buildRankingTile(played[i], rank: i + 1),
+        for (var i = 0; i < rest.length; i++)
+          _buildRankingRow(rest[i], rank: podium.length + i + 1),
         for (final career in unplayed)
           // Hiç maçı olmayanlar soluk.
-          Opacity(opacity: 0.45, child: _buildRankingTile(career)),
+          Opacity(opacity: 0.45, child: _buildRankingRow(career)),
         if (keepers.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
-            child: Text(
-              'Kaleciler',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          for (final career in keepers) _buildKeeperTile(career),
+          const SectionHeader('Kaleciler'),
+          for (final career in keepers) _buildKeeperRow(career),
         ],
       ],
     );
   }
 
-  Widget _buildRankingTile(PlayerCareer career, {int? rank}) {
-    // İlk üçe madalya; ölçütte 0'da kalana (ör. hiç gol atmamış) verilmez.
-    final medal = rank != null && rank <= 3 && _ranking.valueOf(career) > 0
-        ? _medalColors[rank - 1]
-        : null;
-    final colorScheme = Theme.of(context).colorScheme;
+  /// İlk üç: ortada 1. (en yüksek), solda 2., sağda 3.
+  Widget _buildPodium(List<PlayerCareer> top) {
+    final colors = context.appColors;
+    final medals = [colors.gold, colors.silver, colors.bronze];
+    const heights = [76.0, 56.0, 42.0];
+    const avatarSizes = [64.0, 52.0, 52.0];
 
-    return ListTile(
-      leading: CircleAvatar(
-        radius: 16,
-        backgroundColor: medal ?? colorScheme.surfaceContainerHighest,
-        foregroundColor: medal != null ? Colors.black : colorScheme.onSurface,
-        child: Text(
-          rank == null ? '–' : '$rank',
-          style: const TextStyle(fontWeight: FontWeight.bold),
+    Widget place(int index) {
+      if (index >= top.length) return const Expanded(child: SizedBox());
+      final career = top[index];
+      final player = _playerOf(career.playerId);
+
+      return Expanded(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PlayerAvatar(
+              name: player.name,
+              isGoalkeeper: player.isGoalkeeper,
+              size: avatarSizes[index],
+            ),
+            const SizedBox(height: 6),
+            NameWithNumber(
+              name: player.name,
+              number: player.number,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            Text(
+              '${_ranking.valueOf(career)}',
+              style: AppTheme.condensed(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: colors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              height: heights[index],
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: medals[index],
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(14),
+                ),
+              ),
+              child: Text(
+                '${index + 1}',
+                style: AppTheme.condensed(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: colors.onGold,
+                ),
+              ),
+            ),
+          ],
         ),
-      ),
-      title: NameWithNumber(
-        name: _nameOf(career.playerId),
-        number: _numberOf(career.playerId),
-      ),
-      subtitle: Text(
-        '${career.matches} maç · ${career.wins}G '
-        '${career.draws}B ${career.losses}M',
-      ),
-      trailing: Text(
-        '${_ranking.valueOf(career)}',
-        style: Theme.of(context).textTheme.headlineSmall
-            ?.copyWith(fontWeight: FontWeight.bold),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          place(1),
+          const SizedBox(width: 8),
+          place(0),
+          const SizedBox(width: 8),
+          place(2),
+        ],
       ),
     );
   }
 
-  Widget _buildKeeperTile(PlayerCareer career) {
+  Widget _buildRankingRow(PlayerCareer career, {int? rank}) {
+    final colors = context.appColors;
+    final player = _playerOf(career.playerId);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 28,
+              child: Text(
+                rank == null ? '–' : '$rank',
+                style: AppTheme.condensed(
+                  fontSize: 20,
+                  color: colors.textMuted,
+                ),
+              ),
+            ),
+            PlayerAvatar(
+              name: player.name,
+              isGoalkeeper: player.isGoalkeeper,
+              size: 36,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  NameWithNumber(
+                    name: player.name,
+                    number: player.number,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  Text(
+                    '${career.matches} maç · ${career.wins}G '
+                    '${career.draws}B ${career.losses}M',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              '${_ranking.valueOf(career)}',
+              style: AppTheme.condensed(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: colors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildKeeperRow(PlayerCareer career) {
+    final colors = context.appColors;
+    final player = _playerOf(career.playerId);
     // Maç başına yenen gol, bir ondalık basamak ("1,8").
     final perMatch = NumberFormat(
       '0.0',
       'tr_TR',
     ).format(career.goalsConceded / career.gkMatches);
 
-    return ListTile(
-      leading: CircleAvatar(
-        radius: 16,
-        backgroundColor: Colors.yellow.shade600,
-        foregroundColor: Colors.black,
-        child: const Icon(Icons.sports_handball, size: 18),
-      ),
-      title: NameWithNumber(
-        name: _nameOf(career.playerId),
-        number: _numberOf(career.playerId),
-      ),
-      subtitle: Text(
-        '${career.gkMatches} maç · ${career.goalsConceded} yenen gol · '
-        '${career.cleanSheets} gol yemeden · maç başı $perMatch',
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            '${career.saves}',
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          Text('kurtarış', style: Theme.of(context).textTheme.labelSmall),
-        ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            PlayerAvatar(name: player.name, isGoalkeeper: true, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  NameWithNumber(
+                    name: player.name,
+                    number: player.number,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  Text(
+                    '${career.gkMatches} maç · ${career.goalsConceded} yenen '
+                    'gol · ${career.cleanSheets} gol yemeden · maç başı '
+                    '$perMatch',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '${career.saves}',
+                  style: AppTheme.condensed(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: colors.gold,
+                  ),
+                ),
+                Text(
+                  'kurtarış',
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: colors.textMuted),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -286,38 +406,102 @@ class _StatsScreenState extends State<StatsScreen> {
 
   Widget _buildMatchesView() {
     return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       itemCount: _matches.length,
-      separatorBuilder: (context, index) => const Divider(height: 1),
-      itemBuilder: (context, index) {
-        final match = _matches[index];
-        return ListTile(
-          title: Text(formatMatchDate(match.date)),
-          subtitle: Text('${match.redFormation} vs ${match.blueFormation}'),
-          trailing: _buildScore(match),
-          onTap: () => _openMatch(match),
-        );
-      },
+      separatorBuilder: (context, index) => const SizedBox(height: 8),
+      itemBuilder: (context, index) => _buildMatchCard(_matches[index]),
     );
   }
 
-  /// Skor; kazanan takımın skoru kalın.
-  Widget _buildScore(Match match) {
-    final style = Theme.of(context).textTheme.titleLarge;
-    final bold = style?.copyWith(fontWeight: FontWeight.w900);
-    final light = style?.copyWith(fontWeight: FontWeight.w300);
+  Widget _buildMatchCard(Match match) {
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
+    final redWon = match.redScore > match.blueScore;
+    final blueWon = match.blueScore > match.redScore;
 
-    return Text.rich(
-      TextSpan(
+    TextStyle scoreStyle(bool won) => AppTheme.condensed(
+      fontSize: 30,
+      fontWeight: won ? FontWeight.w800 : FontWeight.w400,
+      color: won ? colors.textPrimary : colors.textMuted,
+    );
+
+    return AppCard(
+      padding: const EdgeInsets.all(12),
+      onTap: () => _openMatch(match),
+      child: Row(
         children: [
-          TextSpan(
-            text: '${match.redScore}',
-            style: match.redScore > match.blueScore ? bold : light,
+          // Tarih kutusu: gün büyük, ay küçük.
+          Container(
+            width: 56,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: colors.surfaceHigh,
+              borderRadius: BorderRadius.circular(AppTheme.inputRadius),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  DateFormat('d', 'tr_TR').format(match.date),
+                  style: AppTheme.condensed(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: colors.textPrimary,
+                    height: 1,
+                  ),
+                ),
+                Text(
+                  turkishUpperCase(
+                    DateFormat('MMM', 'tr_TR').format(match.date),
+                  ),
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colors.textMuted,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
           ),
-          TextSpan(text: ' — ', style: light),
-          TextSpan(
-            text: '${match.blueScore}',
-            style: match.blueScore > match.redScore ? bold : light,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  DateFormat('EEEE, y', 'tr_TR').format(match.date),
+                  style: textTheme.titleSmall,
+                ),
+                Text(
+                  '${match.redFormation} vs ${match.blueFormation}',
+                  style: textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                ),
+              ],
+            ),
+          ),
+          // Kazanan takımın rengi skorun yanında küçük bir şerit.
+          Container(
+            width: 4,
+            height: 32,
+            decoration: BoxDecoration(
+              color: redWon
+                  ? colors.red
+                  : blueWon
+                  ? colors.blue
+                  : colors.outline,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '${match.redScore}', style: scoreStyle(redWon)),
+                TextSpan(text: ' — ', style: scoreStyle(false)),
+                TextSpan(
+                  text: '${match.blueScore}',
+                  style: scoreStyle(blueWon),
+                ),
+              ],
+            ),
           ),
         ],
       ),

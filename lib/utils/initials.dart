@@ -6,6 +6,11 @@ String turkishUpperCase(String text) {
   return text.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
 }
 
+/// Türkçe kurallarına göre küçük harfe çevirir: "I" → "ı", "İ" → "i".
+String turkishLowerCase(String text) {
+  return text.replaceAll('I', 'ı').replaceAll('İ', 'i').toLowerCase();
+}
+
 /// İsmin baş harflerini döndürür.
 ///
 /// Birden fazla kelimede ilk ve son kelimenin baş harfi ("Muhammed Nur
