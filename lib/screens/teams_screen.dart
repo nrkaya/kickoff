@@ -853,12 +853,14 @@ class _JerseyNumberSheetState extends State<_JerseyNumberSheet> {
             const SizedBox(height: 16),
             TextField(
               controller: _controller,
+              autofocus: true,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               maxLength: 2,
+              // Oyuncu formundaki "Forma No" alanı gibi: temanın dolgulu alanı.
               decoration: InputDecoration(
                 labelText: 'Forma numarası',
-                border: const OutlineInputBorder(),
+                prefixText: '#',
                 errorText: _errorText,
               ),
               onChanged: (_) {
