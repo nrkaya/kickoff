@@ -17,7 +17,15 @@ import 'match_record_screen.dart';
 class MatchDetailScreen extends StatefulWidget {
   final Match match;
 
-  const MatchDetailScreen({super.key, required this.match});
+  /// Kayıtlı oyuncuların ID'leri. Maçta olup burada olmayanlar sonradan
+  /// silinmiştir; soluk ve "(silindi)" etiketiyle görünürler.
+  final Set<String> playerIds;
+
+  const MatchDetailScreen({
+    super.key,
+    required this.match,
+    required this.playerIds,
+  });
 
   @override
   State<MatchDetailScreen> createState() => _MatchDetailScreenState();
@@ -32,11 +40,20 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     _match = widget.match;
   }
 
+  bool _isDeleted(PlayerMatchStat stat) =>
+      !widget.playerIds.contains(stat.playerId);
+
   Future<void> _edit() async {
     final updated = await Navigator.push<Match>(
       context,
       MaterialPageRoute(
-        builder: (context) => MatchRecordScreen.edit(match: _match),
+        builder: (context) => MatchRecordScreen.edit(
+          match: _match,
+          deletedPlayerIds: {
+            for (final stat in _match.stats)
+              if (_isDeleted(stat)) stat.playerId,
+          },
+        ),
       ),
     );
     if (updated == null) return;
@@ -196,36 +213,41 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           for (final stat in stats)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                children: [
-                  PlayerAvatar(
-                    name: stat.playerName,
-                    isGoalkeeper: stat.playedGoalkeeper,
-                    size: 36,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Maç anındaki isim: oyuncu silinmiş olsa da görünür.
-                        NameWithNumber(
-                          name: stat.playerName,
-                          number: stat.number,
-                          style: textTheme.titleSmall,
-                        ),
-                        Text(
-                          _summary(stat),
-                          style: textTheme.bodySmall?.copyWith(
-                            color: stat.playedGoalkeeper
-                                ? colors.gold
-                                : colors.textMuted,
-                          ),
-                        ),
-                      ],
+              // Silinmiş oyuncu soluk görünür.
+              child: Opacity(
+                opacity: _isDeleted(stat) ? 0.6 : 1,
+                child: Row(
+                  children: [
+                    PlayerAvatar(
+                      name: stat.playerName,
+                      isGoalkeeper: stat.playedGoalkeeper,
+                      size: 36,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Maç anındaki isim: oyuncu silinmiş olsa da görünür.
+                          NameWithNumber(
+                            name: stat.playerName,
+                            number: stat.number,
+                            style: textTheme.titleSmall,
+                            deleted: _isDeleted(stat),
+                          ),
+                          Text(
+                            _summary(stat),
+                            style: textTheme.bodySmall?.copyWith(
+                              color: stat.playedGoalkeeper
+                                  ? colors.gold
+                                  : colors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
         ],

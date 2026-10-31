@@ -36,16 +36,23 @@ class NameWithNumber extends StatelessWidget {
   final int number;
   final TextStyle? style;
 
+  /// Oyuncu sonradan silindiyse isim soluk görünür, yanında "(silindi)"
+  /// yazar.
+  final bool deleted;
+
   const NameWithNumber({
     super.key,
     required this.name,
     required this.number,
     this.style,
+    this.deleted = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = DefaultTextStyle.of(context).style.merge(style);
+    final muted = context.appColors.textMuted;
+    var textStyle = DefaultTextStyle.of(context).style.merge(style);
+    if (deleted) textStyle = textStyle.copyWith(color: muted);
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -62,6 +69,16 @@ class NameWithNumber extends StatelessWidget {
         if (number > 0) ...[
           const SizedBox(width: 6),
           NumberTag(number, fontSize: textStyle.fontSize),
+        ],
+        if (deleted) ...[
+          const SizedBox(width: 6),
+          Text(
+            '(silindi)',
+            style: textStyle.copyWith(
+              fontSize: (textStyle.fontSize ?? 14) * 0.85,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
         ],
       ],
     );

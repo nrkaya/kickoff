@@ -34,6 +34,10 @@ class MatchRecordScreen extends StatefulWidget {
   final Match initial;
   final bool isEditing;
 
+  /// Maçtan sonra silinmiş oyuncular. Soluk ve "(silindi)" etiketiyle
+  /// görünürler, sayaçları kilitlidir.
+  final Set<String> deletedPlayerIds;
+
   /// Takımlar ekranından yeni maç kaydı.
   MatchRecordScreen.newMatch({
     super.key,
@@ -47,6 +51,7 @@ class MatchRecordScreen extends StatefulWidget {
     /// Oyuncu ID'si → bu maçtaki forma numarası.
     required Map<String, int> numbers,
   }) : isEditing = false,
+       deletedPlayerIds = const {},
        initial = Match(
          id: DateTime.now().microsecondsSinceEpoch.toString(),
          date: DateTime.now(),
@@ -61,9 +66,12 @@ class MatchRecordScreen extends StatefulWidget {
        );
 
   /// Kayıtlı maçı düzenleme.
-  const MatchRecordScreen.edit({super.key, required Match match})
-    : initial = match,
-      isEditing = true;
+  const MatchRecordScreen.edit({
+    super.key,
+    required Match match,
+    this.deletedPlayerIds = const {},
+  }) : initial = match,
+       isEditing = true;
 
   /// Takımın herkesi için 0'lı istatistik; kaleci en üstte.
   static List<PlayerMatchStat> _emptyStats(
@@ -112,14 +120,15 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
     _date = match.date;
     _stats = [...match.stats];
 
-    // Düzenlemede kendi kalesine goller, skor ile gollerin farkından bulunur.
-    _ownGoals[_red] = math.max(0, match.blueScore - _goals(_blue));
-    _ownGoals[_blue] = math.max(0, match.redScore - _goals(_red));
+    _ownGoals[_red] = match.redOwnGoals;
+    _ownGoals[_blue] = match.blueOwnGoals;
 
     for (final team in _teams) {
       final keeper = _keeperIndex(team);
+      // Silinmiş kalecinin istatistiği kilitli, skorla da değişmez.
       _concededFollowsScore[team] =
           keeper != -1 &&
+          !widget.deletedPlayerIds.contains(_stats[keeper].playerId) &&
           _stats[keeper].goalsConceded == _score(_opponent(team));
     }
   }
@@ -253,6 +262,8 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
       date: _date,
       redScore: _score(_red),
       blueScore: _score(_blue),
+      redOwnGoals: _ownGoals[_red] ?? 0,
+      blueOwnGoals: _ownGoals[_blue] ?? 0,
       stats: List.unmodifiable(_stats),
     );
     await MatchStorage.saveMatch(match);
@@ -469,6 +480,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
   Widget _buildKeeperRow(int index) {
     final colors = context.appColors;
     final stat = _stats[index];
+    final deleted = widget.deletedPlayerIds.contains(stat.playerId);
     final labelStyle = Theme.of(context).textTheme.labelSmall
         ?.copyWith(color: colors.textMuted);
 
@@ -501,6 +513,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
                 child: NameWithNumber(
                   name: stat.playerName,
                   number: stat.number,
+                  deleted: deleted,
                 ),
               ),
               Text(
@@ -518,6 +531,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
                 'Kurtarış',
                 Counter(
                   label: 'Kurtarış',
+                  enabled: !deleted,
                   value: stat.saves,
                   onChanged: (value) =>
                       _updateStat(index, stat.copyWith(saves: value)),
@@ -528,6 +542,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
                 'Yenen Gol',
                 Counter(
                   label: 'Yenen gol',
+                  enabled: !deleted,
                   value: stat.goalsConceded,
                   onChanged: (value) => _setConceded(index, value),
                 ),
@@ -541,18 +556,25 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
 
   Widget _buildFieldRow(int index, {required bool canAssist}) {
     final stat = _stats[index];
-    final name = NameWithNumber(name: stat.playerName, number: stat.number);
+    final deleted = widget.deletedPlayerIds.contains(stat.playerId);
+    final name = NameWithNumber(
+      name: stat.playerName,
+      number: stat.number,
+      deleted: deleted,
+    );
     final counters = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Counter(
           label: 'Gol',
+          enabled: !deleted,
           value: stat.goals,
           onChanged: (value) => _updateStat(index, stat.copyWith(goals: value)),
         ),
         const SizedBox(width: 6),
         Counter(
           label: 'Asist',
+          enabled: !deleted,
           value: stat.assists,
           canIncrement: canAssist,
           onChanged: (value) =>

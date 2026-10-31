@@ -35,10 +35,6 @@ class _PlayersScreenState extends State<PlayersScreen> {
   final _scrollController = ScrollController();
   bool _fabExtended = true;
 
-  /// Silinmiş ama Geri Al süresi dolmamış oyuncular. Geri alınmazlarsa
-  /// maçlardaki istatistikleri de silinir.
-  final Set<String> _pendingDeletions = {};
-
   @override
   void initState() {
     super.initState();
@@ -51,9 +47,6 @@ class _PlayersScreenState extends State<PlayersScreen> {
 
   @override
   void dispose() {
-    // Sekme değişince SnackBar kapanır ama sonucu gelmez; Geri Al artık
-    // mümkün değil, bekleyen silmeleri tamamla.
-    _pendingDeletions.forEach(MatchStorage.removePlayerStats);
     _scrollController.dispose();
     super.dispose();
   }
@@ -106,7 +99,8 @@ class _PlayersScreenState extends State<PlayersScreen> {
     await PlayerStorage.savePlayers(_players);
   }
 
-  /// Maç kaydı olan oyuncu silinmeden önce onay sorulur.
+  /// Maç kaydı olan oyuncu silinmeden önce onay sorulur. Maçlardaki
+  /// istatistikleri silinmez, maç geçmişinde ismiyle görünmeye devam eder.
   Future<bool> _confirmDelete(Player player) async {
     final matchCount = careerFor(player.id, _matches).matches;
     if (matchCount == 0) return true;
@@ -115,9 +109,9 @@ class _PlayersScreenState extends State<PlayersScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Oyuncu silinsin mi?'),
-        content: Text(
-          '${withGenitive(player.name)} $matchCount maçlık istatistikleri de '
-          'silinecek. Emin misin?',
+        content: const Text(
+          'Oyuncu listeden ve istatistik tablolarından kaldırılacak. '
+          'Maç geçmişinde ismi görünmeye devam edecek.',
         ),
         actions: [
           TextButton(
@@ -137,36 +131,26 @@ class _PlayersScreenState extends State<PlayersScreen> {
   void _deletePlayer(Player player) {
     setState(() => _players.remove(player));
     PlayerStorage.savePlayers(_players);
-    _pendingDeletions.add(player.id);
 
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    final snackBar = messenger.showSnackBar(
-      SnackBar(
-        content: Text('${player.name} silindi'),
-        // Aksiyonlu SnackBar varsayılan olarak kapanmıyor, kapansın.
-        persist: false,
-        action: SnackBarAction(
-          label: 'Geri Al',
-          onPressed: () {
-            // İstatistikler henüz silinmedi; oyuncuyla birlikte geri gelir.
-            _pendingDeletions.remove(player.id);
-            setState(() {
-              _players.add(player);
-              _sortPlayers();
-            });
-            PlayerStorage.savePlayers(_players);
-          },
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${player.name} silindi'),
+          // Aksiyonlu SnackBar varsayılan olarak kapanmıyor, kapansın.
+          persist: false,
+          action: SnackBarAction(
+            label: 'Geri Al',
+            onPressed: () {
+              setState(() {
+                _players.add(player);
+                _sortPlayers();
+              });
+              PlayerStorage.savePlayers(_players);
+            },
+          ),
         ),
-      ),
-    );
-
-    snackBar.closed.then((reason) {
-      // Geri alınmadan kapandı: oyuncunun maç istatistiklerini sil.
-      if (reason != SnackBarClosedReason.action &&
-          _pendingDeletions.remove(player.id)) {
-        MatchStorage.removePlayerStats(player.id);
-      }
-    });
+      );
   }
 
   @override

@@ -14,6 +14,9 @@ class Counter extends StatefulWidget {
   /// false ise + pasif olur (ör. asist sınırına gelindiyse).
   final bool canIncrement;
 
+  /// false ise sayaç kilitlidir, + ve − ikisi de pasif olur.
+  final bool enabled;
+
   /// Ekran okuyucu ve basılı tutunca görünen ipucu için, ör. "Gol".
   final String label;
 
@@ -23,6 +26,7 @@ class Counter extends StatefulWidget {
     required this.onChanged,
     required this.label,
     this.canIncrement = true,
+    this.enabled = true,
   });
 
   @override
@@ -81,7 +85,7 @@ class _CounterState extends State<Counter> {
           roundButton(
             Icons.remove,
             '${widget.label} azalt',
-            widget.value > 0 ? () => _change(-1) : null,
+            widget.enabled && widget.value > 0 ? () => _change(-1) : null,
           ),
           SizedBox(
             width: 28,
@@ -116,7 +120,7 @@ class _CounterState extends State<Counter> {
           roundButton(
             Icons.add,
             '${widget.label} artır',
-            widget.canIncrement ? () => _change(1) : null,
+            widget.enabled && widget.canIncrement ? () => _change(1) : null,
           ),
         ],
       ),

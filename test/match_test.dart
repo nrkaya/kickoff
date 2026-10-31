@@ -11,6 +11,7 @@ Match sampleMatch({String id = 'm1', DateTime? date}) {
     date: date ?? DateTime(2026, 10, 31, 20, 30),
     redScore: 4,
     blueScore: 3,
+    redOwnGoals: 1,
     redFormation: '2-3-1',
     blueFormation: '3-2-1',
     stats: const [
@@ -49,6 +50,8 @@ void main() {
     expect(copy.date, DateTime(2026, 10, 31, 20, 30));
     expect(copy.redScore, 4);
     expect(copy.blueScore, 3);
+    expect(copy.redOwnGoals, 1);
+    expect(copy.blueOwnGoals, 0);
     expect(copy.redFormation, '2-3-1');
     expect(copy.blueFormation, '3-2-1');
     expect(copy.stats, hasLength(2));
@@ -123,24 +126,45 @@ void main() {
     expect(await MatchStorage.loadMatches(), isEmpty);
   });
 
-  test(
-    'oyuncunun istatistikleri bütün maçlardan silinir, skor değişmez',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      await MatchStorage.saveMatches([
-        sampleMatch(id: 'a', date: DateTime(2026, 10, 1)),
-        sampleMatch(id: 'b', date: DateTime(2026, 10, 2)),
-      ]);
+  test('eski kayıtta kendi kalesine goller skordan hesaplanıp bir kez '
+      'kaydediliyor', () async {
+    final old = sampleMatch().toJson()
+      ..remove('redOwnGoals')
+      ..remove('blueOwnGoals');
+    // Kırmızının golleri skordan fazla: 0'ın altına düşmez.
+    final odd = sampleMatch(id: 'm2').toJson()
+      ..remove('redOwnGoals')
+      ..remove('blueOwnGoals')
+      ..['blueScore'] = 1;
+    SharedPreferences.setMockInitialValues({
+      'matches': jsonEncode([old, odd]),
+    });
 
-      await MatchStorage.removePlayerStats('p2');
+    final matches = await MatchStorage.loadMatches();
+    final m1 = matches.firstWhere((m) => m.id == 'm1');
+    final m2 = matches.firstWhere((m) => m.id == 'm2');
+    // Mavi 3 = Mehmet'in 2 golü + Kırmızının kendi kalesine 1 golü.
+    expect(m1.redOwnGoals, 1);
+    // Kırmızı 4, oyuncu golü yok: 4'ü de Mavinin kendi kalesine.
+    expect(m1.blueOwnGoals, 4);
+    expect(m2.redOwnGoals, 0);
 
-      final matches = await MatchStorage.loadMatches();
-      for (final match in matches) {
-        expect(match.stats.map((s) => s.playerId), ['p1']);
-        expect([match.redScore, match.blueScore], [4, 3]);
-      }
-    },
-  );
+    final prefs = await SharedPreferences.getInstance();
+    final saved = jsonDecode(prefs.getString('matches')!) as List<dynamic>;
+    for (final item in saved) {
+      expect((item as Map<String, dynamic>).containsKey('redOwnGoals'), isTrue);
+      expect(item.containsKey('blueOwnGoals'), isTrue);
+    }
+  });
+
+  test('kayıtlı kendi kalesine goller korunuyor', () async {
+    SharedPreferences.setMockInitialValues({});
+    await MatchStorage.saveMatch(sampleMatch().copyWith(blueOwnGoals: 2));
+
+    final match = (await MatchStorage.loadMatches()).single;
+    expect(match.redOwnGoals, 1);
+    expect(match.blueOwnGoals, 2);
+  });
 
   test('aynı anda yapılan değişiklikler birbirini ezmiyor', () async {
     SharedPreferences.setMockInitialValues({});
@@ -148,13 +172,12 @@ void main() {
 
     // Beklemeden art arda: biri diğerinin eski listesini yazmamalı.
     await Future.wait([
-      MatchStorage.removePlayerStats('p1'),
       MatchStorage.saveMatch(sampleMatch(id: 'b')),
-      MatchStorage.removePlayerStats('p2'),
+      MatchStorage.deleteMatch('a'),
+      MatchStorage.saveMatch(sampleMatch(id: 'c')),
     ]);
 
     final matches = await MatchStorage.loadMatches();
-    expect(matches.map((m) => m.id).toSet(), {'a', 'b'});
-    expect(matches.firstWhere((m) => m.id == 'a').stats, isEmpty);
+    expect(matches.map((m) => m.id).toSet(), {'b', 'c'});
   });
 }

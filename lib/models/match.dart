@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// Bir oyuncunun tek bir maçtaki istatistikleri.
 class PlayerMatchStat {
   static const String red = 'red';
@@ -95,6 +97,12 @@ class Match {
   final int redScore;
   final int blueScore;
 
+  /// Kırmızının kendi kalesine attığı goller (Mavinin skoruna yazılır).
+  final int redOwnGoals;
+
+  /// Mavinin kendi kalesine attığı goller (Kırmızının skoruna yazılır).
+  final int blueOwnGoals;
+
   /// Örneğin "2-3-1".
   final String redFormation;
   final String blueFormation;
@@ -105,6 +113,8 @@ class Match {
     required this.date,
     required this.redScore,
     required this.blueScore,
+    this.redOwnGoals = 0,
+    this.blueOwnGoals = 0,
     required this.redFormation,
     required this.blueFormation,
     required this.stats,
@@ -115,6 +125,8 @@ class Match {
     DateTime? date,
     int? redScore,
     int? blueScore,
+    int? redOwnGoals,
+    int? blueOwnGoals,
     String? redFormation,
     String? blueFormation,
     List<PlayerMatchStat>? stats,
@@ -124,6 +136,8 @@ class Match {
       date: date ?? this.date,
       redScore: redScore ?? this.redScore,
       blueScore: blueScore ?? this.blueScore,
+      redOwnGoals: redOwnGoals ?? this.redOwnGoals,
+      blueOwnGoals: blueOwnGoals ?? this.blueOwnGoals,
       redFormation: redFormation ?? this.redFormation,
       blueFormation: blueFormation ?? this.blueFormation,
       stats: stats ?? this.stats,
@@ -136,6 +150,8 @@ class Match {
       'date': date.toIso8601String(),
       'redScore': redScore,
       'blueScore': blueScore,
+      'redOwnGoals': redOwnGoals,
+      'blueOwnGoals': blueOwnGoals,
       'redFormation': redFormation,
       'blueFormation': blueFormation,
       'stats': stats.map((s) => s.toJson()).toList(),
@@ -144,24 +160,45 @@ class Match {
 
   /// Eksik ya da bozuk alanlarda 0 (ya da boş) kullanılır, bozuk
   /// istatistik satırları atlanır.
+  ///
+  /// Kendi kalesine goller eski kayıtlarda yoktur; rakip skordan takımın
+  /// oyuncu golleri çıkarılarak bulunur.
   factory Match.fromJson(Map<String, dynamic> json) {
     final rawStats = json['stats'];
+    final redScore = _count(json['redScore']);
+    final blueScore = _count(json['blueScore']);
+    final stats = [
+      if (rawStats is List)
+        for (final item in rawStats)
+          if (item is Map<String, dynamic>) PlayerMatchStat.fromJson(item),
+    ];
+
+    int ownGoals(String key, String opponent, int opponentScore) {
+      if (json.containsKey(key)) return _count(json[key]);
+      final opponentGoals = stats
+          .where((s) => s.team == opponent)
+          .fold(0, (sum, s) => sum + s.goals);
+      return math.max(0, opponentScore - opponentGoals);
+    }
+
     return Match(
       id: _string(json['id']),
       date:
           DateTime.tryParse(_string(json['date'])) ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      redScore: _count(json['redScore']),
-      blueScore: _count(json['blueScore']),
+      redScore: redScore,
+      blueScore: blueScore,
+      redOwnGoals: ownGoals('redOwnGoals', PlayerMatchStat.blue, blueScore),
+      blueOwnGoals: ownGoals('blueOwnGoals', PlayerMatchStat.red, redScore),
       redFormation: _string(json['redFormation']),
       blueFormation: _string(json['blueFormation']),
-      stats: [
-        if (rawStats is List)
-          for (final item in rawStats)
-            if (item is Map<String, dynamic>) PlayerMatchStat.fromJson(item),
-      ],
+      stats: stats,
     );
   }
+
+  /// Kendi kalesine gollerin henüz kaydedilmediği eski biçimdeki kayıt mı.
+  static bool needsMigration(Map<String, dynamic> json) =>
+      !json.containsKey('redOwnGoals') || !json.containsKey('blueOwnGoals');
 }
 
 String _string(Object? value) => value is String ? value : '';

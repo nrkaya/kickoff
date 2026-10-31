@@ -10,18 +10,28 @@ class MatchStorage {
   /// Kayıtlı maçlar, yeniden eskiye sıralı. Kayıt yoksa ya da bozuksa
   /// boş liste döner.
   static Future<List<Match>> loadMatches() async {
+    final (matches, migrate) = await _read();
+    // Kendi kalesine goller eskiden saklanmıyordu; hesaplanan değerler bir
+    // kez kaydedilir.
+    if (migrate) await _update((current) => current);
+    return matches;
+  }
+
+  /// Maçlar ve eski biçimde kayıt olup olmadığı.
+  static Future<(List<Match>, bool)> _read() async {
     final prefs = await SharedPreferences.getInstance();
     try {
       final raw = prefs.getString(_key);
-      if (raw == null) return [];
-      final list = jsonDecode(raw) as List<dynamic>;
-      return [
-        for (final item in list)
-          if (item is Map<String, dynamic>) Match.fromJson(item),
-      ]..sort((a, b) => b.date.compareTo(a.date));
+      if (raw == null) return (<Match>[], false);
+      final items = (jsonDecode(raw) as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      final matches = [for (final item in items) Match.fromJson(item)]
+        ..sort((a, b) => b.date.compareTo(a.date));
+      return (matches, items.any(Match.needsMigration));
     } catch (_) {
       // Kayıt bozuksa uygulama çökmesin, boş listeyle devam etsin.
-      return [];
+      return (<Match>[], false);
     }
   }
 
@@ -42,26 +52,13 @@ class MatchStorage {
     return _update((matches) => matches.where((m) => m.id != id).toList());
   }
 
-  /// Silinen oyuncunun istatistiklerini bütün maçlardan kaldırır.
-  /// Maç skorları değişmez.
-  static Future<void> removePlayerStats(String playerId) {
-    return _update(
-      (matches) => [
-        for (final match in matches)
-          match.copyWith(
-            stats: match.stats.where((s) => s.playerId != playerId).toList(),
-          ),
-      ],
-    );
-  }
-
   // Değişiklikler sırayla yapılır: aynı anda iki değişiklik gelirse biri
   // diğerinin kaydının üstüne eski listeyi yazmasın.
   static Future<void> _queue = Future.value();
 
   static Future<void> _update(List<Match> Function(List<Match>) change) {
     final next = _queue.then((_) async {
-      final matches = await loadMatches();
+      final (matches, _) = await _read();
       await saveMatches(change(matches));
     });
     _queue = next.catchError((_) {});

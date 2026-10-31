@@ -81,7 +81,12 @@ class _StatsScreenState extends State<StatsScreen> {
   Future<void> _openMatch(Match match) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => MatchDetailScreen(match: match)),
+      MaterialPageRoute(
+        builder: (context) => MatchDetailScreen(
+          match: match,
+          playerIds: {for (final player in _players) player.id},
+        ),
+      ),
     );
     // Maç düzenlenmiş ya da silinmiş olabilir.
     await _load();
