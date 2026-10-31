@@ -236,49 +236,57 @@ class _StatsScreenState extends State<StatsScreen> {
       final player = _playerOf(career.playerId);
 
       return Expanded(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PlayerAvatar(
-              name: player.name,
-              isGoalkeeper: player.isGoalkeeper,
-              size: avatarSizes[index],
-            ),
-            const SizedBox(height: 6),
-            NameWithNumber(
-              name: player.name,
-              number: player.number,
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            Text(
-              '${_ranking.valueOf(career)}',
-              style: AppTheme.condensed(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: colors.textPrimary,
+        // Dokununca diğer satırlar gibi oyuncu kartı büyüyerek açılır.
+        child: _playerCardOpener(
+          player,
+          closedColor: colors.background,
+          closedShape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PlayerAvatar(
+                name: player.name,
+                isGoalkeeper: player.isGoalkeeper,
+                size: avatarSizes[index],
               ),
-            ),
-            const SizedBox(height: 4),
-            Container(
-              height: heights[index],
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: medals[index],
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(14),
-                ),
+              const SizedBox(height: 6),
+              NameWithNumber(
+                name: player.name,
+                number: player.number,
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
-              child: Text(
-                '${index + 1}',
+              Text(
+                '${_ranking.valueOf(career)}',
                 style: AppTheme.condensed(
-                  fontSize: 26,
+                  fontSize: 28,
                   fontWeight: FontWeight.w800,
-                  color: colors.onGold,
+                  color: colors.textPrimary,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Container(
+                height: heights[index],
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: medals[index],
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(14),
+                  ),
+                ),
+                child: Text(
+                  '${index + 1}',
+                  style: AppTheme.condensed(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: colors.onGold,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -415,25 +423,42 @@ class _StatsScreenState extends State<StatsScreen> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: PressScale(
-        child: OpenContainer(
-          transitionDuration: AppMotion.of(context, AppMotion.slow),
-          closedElevation: 0,
-          openElevation: 0,
-          closedColor: colors.surface,
-          middleColor: colors.surface,
-          openColor: colors.background,
-          closedShape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-            side: BorderSide(color: colors.outline),
-          ),
-          closedBuilder: (context, open) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: content,
-          ),
-          openBuilder: (context, close) =>
-              PlayerCardPage(player: player, matches: _matches),
+      child: _playerCardOpener(
+        player,
+        closedColor: colors.surface,
+        closedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+          side: BorderSide(color: colors.outline),
         ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: content,
+        ),
+      ),
+    );
+  }
+
+  /// [child]'a dokununca oyuncu kartı ondan büyüyerek tam ekrana açılır.
+  Widget _playerCardOpener(
+    Player player, {
+    required Color closedColor,
+    required ShapeBorder closedShape,
+    required Widget child,
+  }) {
+    final colors = context.appColors;
+
+    return PressScale(
+      child: OpenContainer(
+        transitionDuration: AppMotion.of(context, AppMotion.slow),
+        closedElevation: 0,
+        openElevation: 0,
+        closedColor: closedColor,
+        middleColor: colors.surface,
+        openColor: colors.background,
+        closedShape: closedShape,
+        closedBuilder: (context, open) => child,
+        openBuilder: (context, close) =>
+            PlayerCardPage(player: player, matches: _matches),
       ),
     );
   }
