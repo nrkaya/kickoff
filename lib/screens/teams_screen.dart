@@ -230,7 +230,12 @@ class _TeamsScreenState extends State<TeamsScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => _JerseyNumberSheet(squad: squad, player: player),
+      builder: (context) => _JerseyNumberSheet(
+        squad: squad,
+        player: player,
+        // Rozetler yer değiştirirken kayarak yeni yerlerine geçer.
+        onMakeGoalkeeper: () => setState(() => squad.makeGoalkeeper(player)),
+      ),
     );
     if (number == null) return;
     setState(() => squad.jerseyNumbers[player.id] = number);
@@ -706,11 +711,12 @@ class _TeamsScreenState extends State<TeamsScreen> {
     );
   }
 
-  /// Rozet başka bir rozetin üstüne bırakıldıysa iki oyuncu yer değiştirir.
-  /// Rozet merkezleri arası mesafe rozet çapından küçükse üstüne sayılır.
+  /// Rozet başka bir rozetin üstüne bırakıldıysa iki oyuncu yer değiştirir;
+  /// biri kaleciyse kalecilik de geçer. Rozet merkezleri arası mesafe rozet
+  /// çapından küçükse üstüne sayılır.
   void _finishDrag(TeamSquad squad, String id, Rect field) {
     final dropped = squad.playerPositions[id]!;
-    String? targetId;
+    Player? target;
     var closest = _halfTokenSize;
 
     for (final other in squad.players) {
@@ -722,14 +728,15 @@ class _TeamsScreenState extends State<TeamsScreen> {
       ).distance;
       if (distance < closest) {
         closest = distance;
-        targetId = other.id;
+        target = other;
       }
     }
 
     setState(() {
-      if (targetId != null && _dragStart != null) {
-        squad.playerPositions[id] = squad.playerPositions[targetId]!;
-        squad.playerPositions[targetId] = _dragStart!;
+      if (target != null && _dragStart != null) {
+        // Sürüklenen rozet başladığı yerden hedefle yer değiştirir.
+        squad.playerPositions[id] = _dragStart!;
+        squad.swapPlayers(squad.players.firstWhere((p) => p.id == id), target);
       }
       _draggingId = null;
       _dragStart = null;
@@ -737,12 +744,20 @@ class _TeamsScreenState extends State<TeamsScreen> {
   }
 }
 
-/// Rozete dokununca açılan sayfa: oyuncu bilgisi ve forma numarası.
+/// Rozete dokununca açılan sayfa: oyuncu bilgisi, forma numarası ve
+/// oyuncuyu kaleye geçirme.
 class _JerseyNumberSheet extends StatefulWidget {
   final TeamSquad squad;
   final Player player;
 
-  const _JerseyNumberSheet({required this.squad, required this.player});
+  /// "Bu maçta kaleci yap" basılınca. Sayfayı kapatmak bu sayfanın işi.
+  final VoidCallback onMakeGoalkeeper;
+
+  const _JerseyNumberSheet({
+    required this.squad,
+    required this.player,
+    required this.onMakeGoalkeeper,
+  });
 
   @override
   State<_JerseyNumberSheet> createState() => _JerseyNumberSheetState();
@@ -838,6 +853,20 @@ class _JerseyNumberSheetState extends State<_JerseyNumberSheet> {
             ),
             const SizedBox(height: 16),
             PrimaryButton(label: 'Kaydet', onPressed: _save),
+            if (!inGoal) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: () {
+                  widget.onMakeGoalkeeper();
+                  Navigator.pop(context);
+                },
+                icon: const Icon(Icons.sports_handball_rounded),
+                label: const Text('Bu maçta kaleci yap'),
+              ),
+            ],
           ],
         ),
       ),

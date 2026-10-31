@@ -158,10 +158,12 @@ class Lineup {
 /// Bir takımın kadro ayarları: diziliş, oyuncu konumları ve forma
 /// numaraları. Sadece bellekte tutulur, kalıcı saklanmaz.
 class TeamSquad {
-  final Lineup lineup;
+  /// Maç içinde kaleci değişebilir ([makeGoalkeeper], [swapPlayers]).
+  Lineup lineup;
 
   /// Kaleci önce, sonra saha oyuncuları puana göre azalan sırada.
   /// Varsayılan numaralar ve dizilişteki yerler bu sıraya göre verilir.
+  /// Kaleci değişince yeni kaleciyle eski kaleci sıra değiştirir.
   final List<Player> players;
 
   late Formation formation;
@@ -215,6 +217,33 @@ class TeamSquad {
 
   /// Elle yapılan konum değişikliklerini geri alır.
   void resetPositions() => applyFormation(formation);
+
+  /// İki oyuncunun yerini değiştirir. Biri kaleciyse kalecilik de geçer:
+  /// kalede kim duruyorsa kaleci odur.
+  void swapPlayers(Player a, Player b) {
+    if (a == b) return;
+    final positionOfA = playerPositions[a.id]!;
+    playerPositions[a.id] = playerPositions[b.id]!;
+    playerPositions[b.id] = positionOfA;
+
+    final keeper = lineup.goalkeeper;
+    if (a != keeper && b != keeper) return;
+    final newKeeper = a == keeper ? b : a;
+
+    // Dizilişe sıfırlayınca da yeni kaleci kalede kalsın.
+    final indexOfA = players.indexOf(a);
+    players[players.indexOf(b)] = a;
+    players[indexOfA] = b;
+    lineup = Lineup(
+      goalkeeper: newKeeper,
+      // Elle seçilen kaleci, gerçek kaleci gibi görünür.
+      isStandInGoalkeeper: false,
+      fieldPlayers: players.where((p) => p != newKeeper).toList(),
+    );
+  }
+
+  /// Oyuncuyu bu maç için kaleye geçirir; eski kaleci onun yerine geçer.
+  void makeGoalkeeper(Player player) => swapPlayers(lineup.goalkeeper, player);
 
   /// Puana göre azalan sıralar. Eşit puanlılar mevcut sırasını korur.
   static List<Player> _byRating(List<Player> list) {

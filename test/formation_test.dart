@@ -175,6 +175,81 @@ void main() {
     });
   });
 
+  group('kaleci değiştirme', () {
+    const keeper = Player(
+      id: 'k',
+      name: 'Kaleci',
+      rating: 2,
+      isGoalkeeper: true,
+    );
+    const ali = Player(id: 'a', name: 'Ali', rating: 5);
+    const veli = Player(id: 'v', name: 'Veli', rating: 4);
+    const can = Player(id: 'c', name: 'Can', rating: 3);
+    const team = [keeper, ali, veli, can];
+
+    test('"Bu maçta kaleci yap": oyuncu kaleye, eski kaleci onun yerine', () {
+      final squad = TeamSquad(team);
+      final goalSpot = squad.playerPositions['k'];
+      final aliSpot = squad.playerPositions['a'];
+
+      squad.makeGoalkeeper(ali);
+
+      expect(squad.lineup.goalkeeper, ali);
+      // Elle seçilen kaleci gerçek kaleci gibi (altın rozet) görünür.
+      expect(squad.lineup.isStandInGoalkeeper, isFalse);
+      expect(squad.lineup.fieldPlayers, unorderedEquals([keeper, veli, can]));
+      expect(squad.playerPositions['a'], goalSpot);
+      expect(squad.playerPositions['k'], aliSpot);
+      expect(squad.players.first, ali);
+    });
+
+    test('dizilişe sıfırlayınca yeni kaleci kalede kalır', () {
+      final squad = TeamSquad(team);
+      final goalSpot = squad.playerPositions['k'];
+      final aliSpot = squad.playerPositions['a'];
+
+      squad.makeGoalkeeper(ali);
+      squad.resetPositions();
+
+      expect(squad.playerPositions['a'], goalSpot);
+      expect(squad.playerPositions['k'], aliSpot);
+    });
+
+    test(
+      'kaleci rozeti başka oyuncuyla yer değiştirirse kalecilik de geçer',
+      () {
+        final squad = TeamSquad(team);
+        final goalSpot = squad.playerPositions['k'];
+        final canSpot = squad.playerPositions['c'];
+
+        squad.swapPlayers(keeper, can);
+
+        expect(squad.lineup.goalkeeper, can);
+        expect(squad.playerPositions['c'], goalSpot);
+        expect(squad.playerPositions['k'], canSpot);
+
+        // Ters yönde sürükleme de aynı: kalede kim duruyorsa kaleci o.
+        squad.swapPlayers(keeper, can);
+        expect(squad.lineup.goalkeeper, keeper);
+      },
+    );
+
+    test('iki saha oyuncusu yer değiştirince kaleci değişmez', () {
+      final squad = TeamSquad(team);
+      final aliSpot = squad.playerPositions['a'];
+      final veliSpot = squad.playerPositions['v'];
+
+      squad.swapPlayers(ali, veli);
+
+      expect(squad.lineup.goalkeeper, keeper);
+      expect(squad.playerPositions['a'], veliSpot);
+      expect(squad.playerPositions['v'], aliSpot);
+      // Elle yapılan yer değişikliği "Dizilişe Sıfırla" ile geri alınır.
+      squad.resetPositions();
+      expect(squad.playerPositions['a'], aliSpot);
+    });
+  });
+
   group('forma numaraları', () {
     test('herkes kendi numarasıyla sahaya çıkar', () {
       final squad = TeamSquad(const [
