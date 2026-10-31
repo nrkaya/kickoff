@@ -25,3 +25,37 @@ String initials(String fullName) {
   }
   return turkishUpperCase(letters);
 }
+
+/// İsme Türkçe "-in" ekini ünlü uyumuna göre ekler: "Ahmet'in", "Ali'nin",
+/// "Can'ın", "Oğuz'un", "Ömür'ün".
+String withGenitive(String name) {
+  // Son ünlüye göre ekin ünlüsü.
+  const suffixVowels = {
+    'a': 'ı',
+    'ı': 'ı',
+    'A': 'ı',
+    'I': 'ı',
+    'e': 'i',
+    'i': 'i',
+    'E': 'i',
+    'İ': 'i',
+    'o': 'u',
+    'u': 'u',
+    'O': 'u',
+    'U': 'u',
+    'ö': 'ü',
+    'ü': 'ü',
+    'Ö': 'ü',
+    'Ü': 'ü',
+  };
+  final letters = name.trim().split('');
+  if (letters.isEmpty) return name;
+
+  final lastVowel = letters.lastWhere(
+    suffixVowels.containsKey,
+    orElse: () => 'e',
+  );
+  // Ünlüyle biten isimde araya "n" girer: Ali'nin.
+  final buffer = suffixVowels.containsKey(letters.last) ? 'n' : '';
+  return "${name.trim()}'$buffer${suffixVowels[lastVowel]}n";
+}

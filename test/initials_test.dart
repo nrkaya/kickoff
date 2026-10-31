@@ -23,4 +23,16 @@ void main() {
     expect(initials(''), '');
     expect(initials('a'), 'A');
   });
+
+  test('isme Türkçe -in eki ünlü uyumuna göre eklenir', () {
+    expect(withGenitive('Ahmet'), "Ahmet'in");
+    expect(withGenitive('Ali'), "Ali'nin");
+    expect(withGenitive('Can'), "Can'ın");
+    expect(withGenitive('Burak'), "Burak'ın");
+    expect(withGenitive('Emre'), "Emre'nin");
+    expect(withGenitive('Oğuz'), "Oğuz'un");
+    expect(withGenitive('Tolga'), "Tolga'nın");
+    expect(withGenitive('Ömür'), "Ömür'ün");
+    expect(withGenitive('Muhammed Nur Kaya'), "Muhammed Nur Kaya'nın");
+  });
 }

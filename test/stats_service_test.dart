@@ -126,4 +126,19 @@ void main() {
     expect(careers.map((c) => c.playerId), ['A', 'B', 'E', 'F']);
     expect(careers.last.matches, 0);
   });
+
+  test('son maçların sonucu yeniden eskiye, en fazla istenen sayıda', () {
+    // Liste sırası karışık verilse de tarihe göre sıralanır.
+    expect(recentOutcomes('A', [m1, m3, m2]), [
+      MatchOutcome.loss, // m3
+      MatchOutcome.draw, // m2
+      MatchOutcome.win, // m1
+    ]);
+    expect(recentOutcomes('A', matches, count: 2), [
+      MatchOutcome.loss,
+      MatchOutcome.draw,
+    ]);
+    expect(recentOutcomes('C', matches), [MatchOutcome.win, MatchOutcome.win]);
+    expect(recentOutcomes('Z', matches), isEmpty);
+  });
 }

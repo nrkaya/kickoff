@@ -28,6 +28,18 @@ class PlayerCareer {
   int get goalContributions => goals + assists;
 }
 
+enum MatchOutcome { win, draw, loss }
+
+/// Oyuncunun takımının skoruna göre maç sonucu.
+MatchOutcome outcomeOf(Match match, PlayerMatchStat stat) {
+  final isRed = stat.team == PlayerMatchStat.red;
+  final own = isRed ? match.redScore : match.blueScore;
+  final opponent = isRed ? match.blueScore : match.redScore;
+  if (own > opponent) return MatchOutcome.win;
+  if (own == opponent) return MatchOutcome.draw;
+  return MatchOutcome.loss;
+}
+
 PlayerCareer careerFor(String playerId, List<Match> matches) {
   final career = PlayerCareer(playerId);
 
@@ -36,15 +48,13 @@ PlayerCareer careerFor(String playerId, List<Match> matches) {
       if (stat.playerId != playerId) continue;
 
       career.matches++;
-      final isRed = stat.team == PlayerMatchStat.red;
-      final own = isRed ? match.redScore : match.blueScore;
-      final opponent = isRed ? match.blueScore : match.redScore;
-      if (own > opponent) {
-        career.wins++;
-      } else if (own == opponent) {
-        career.draws++;
-      } else {
-        career.losses++;
+      switch (outcomeOf(match, stat)) {
+        case MatchOutcome.win:
+          career.wins++;
+        case MatchOutcome.draw:
+          career.draws++;
+        case MatchOutcome.loss:
+          career.losses++;
       }
 
       career.goals += stat.goals;
@@ -65,4 +75,19 @@ PlayerCareer careerFor(String playerId, List<Match> matches) {
 /// oyuncuların eski kayıtları toplamlara karışmaz.
 List<PlayerCareer> allCareers(List<Player> players, List<Match> matches) {
   return [for (final player in players) careerFor(player.id, matches)];
+}
+
+/// Oyuncunun son [count] maçının sonucu, yeniden eskiye.
+List<MatchOutcome> recentOutcomes(
+  String playerId,
+  List<Match> matches, {
+  int count = 5,
+}) {
+  final played =
+      matches.where((m) => m.stats.any((s) => s.playerId == playerId)).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+  return [
+    for (final match in played.take(count))
+      outcomeOf(match, match.stats.firstWhere((s) => s.playerId == playerId)),
+  ];
 }

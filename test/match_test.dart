@@ -118,4 +118,39 @@ void main() {
     SharedPreferences.setMockInitialValues({'matches': '{bozuk'});
     expect(await MatchStorage.loadMatches(), isEmpty);
   });
+
+  test(
+    'oyuncunun istatistikleri bütün maçlardan silinir, skor değişmez',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      await MatchStorage.saveMatches([
+        sampleMatch(id: 'a', date: DateTime(2026, 10, 1)),
+        sampleMatch(id: 'b', date: DateTime(2026, 10, 2)),
+      ]);
+
+      await MatchStorage.removePlayerStats('p2');
+
+      final matches = await MatchStorage.loadMatches();
+      for (final match in matches) {
+        expect(match.stats.map((s) => s.playerId), ['p1']);
+        expect([match.redScore, match.blueScore], [4, 3]);
+      }
+    },
+  );
+
+  test('aynı anda yapılan değişiklikler birbirini ezmiyor', () async {
+    SharedPreferences.setMockInitialValues({});
+    await MatchStorage.saveMatches([sampleMatch(id: 'a')]);
+
+    // Beklemeden art arda: biri diğerinin eski listesini yazmamalı.
+    await Future.wait([
+      MatchStorage.removePlayerStats('p1'),
+      MatchStorage.saveMatch(sampleMatch(id: 'b')),
+      MatchStorage.removePlayerStats('p2'),
+    ]);
+
+    final matches = await MatchStorage.loadMatches();
+    expect(matches.map((m) => m.id).toSet(), {'a', 'b'});
+    expect(matches.firstWhere((m) => m.id == 'a').stats, isEmpty);
+  });
 }

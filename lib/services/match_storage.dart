@@ -42,6 +42,19 @@ class MatchStorage {
     return _update((matches) => matches.where((m) => m.id != id).toList());
   }
 
+  /// Silinen oyuncunun istatistiklerini bütün maçlardan kaldırır.
+  /// Maç skorları değişmez.
+  static Future<void> removePlayerStats(String playerId) {
+    return _update(
+      (matches) => [
+        for (final match in matches)
+          match.copyWith(
+            stats: match.stats.where((s) => s.playerId != playerId).toList(),
+          ),
+      ],
+    );
+  }
+
   // Değişiklikler sırayla yapılır: aynı anda iki değişiklik gelirse biri
   // diğerinin kaydının üstüne eski listeyi yazmasın.
   static Future<void> _queue = Future.value();
