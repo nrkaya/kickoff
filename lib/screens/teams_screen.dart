@@ -28,15 +28,27 @@ import '../widgets/primary_button.dart';
 import '../widgets/star_rating.dart';
 import 'match_record_screen.dart';
 
-/// Rozet çapı: tam sahada küçük, yarı sahada büyük.
+/// Rozetin en büyük çapı: tam sahada küçük, yarı sahada büyük. Saha
+/// aynı hizadaki rozetlere yetmeyecek kadar kısaysa rozetler küçülür.
 const _fullTokenSize = 38.0;
 const _halfTokenSize = 52.0;
 
-/// Kısa ekranda tam sahadaki rozetler bu boya kadar küçülür.
-const _minFullTokenSize = 30.0;
+/// Rozetler bundan küçülmez; altındaki ad okunamaz olur.
+const _minTokenSize = 30.0;
 
-/// Maç sekmesi bundan kısaysa saha daha fazla küçülmez, sekme kaydırılır.
-const _minMatchTabHeight = 460.0;
+/// Rozetin yüksekliği (daire ve altındaki ad) çapının en fazla bu katı
+/// (ölçülen: 1,51). Yedek kalecinin adının altında bir satır daha
+/// "(kaleci)" yazar (ölçülen: 1,83).
+const _tokenHeightFactor = 1.55;
+const _standInTokenHeightFactor = 1.85;
+
+/// Yatayda bu kadar yakın (saha genişliğine oranla) iki rozet aynı hizada
+/// sayılır: daireleri ve adları alt alta gelir.
+const _sameColumn = 0.15;
+
+/// Maç sekmesinde sahanın dışındaki her şeyin (skor tabelası ve boşluklar)
+/// yaklaşık yüksekliği.
+const _matchTabChrome = 104.0;
 
 class TeamsScreen extends StatefulWidget {
   /// Seçilen oyuncular. Yeniden karıştırmak için gerekir.
@@ -392,15 +404,30 @@ class _TeamsScreenState extends State<TeamsScreen> {
   Widget _buildMatchTab() {
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Kısa ekranda rozetler okunamayacak kadar küçülmesin: saha en az
+        // en küçük rozetlerin üst üste binmeyeceği boyda olur, sekme
+        // kaydırılır.
+        final fieldHeight =
+            _minTokenSize * _tokenHeightFactor / _narrowestGap(_matchSpots);
+        final minHeight =
+            _matchTabChrome +
+            _fullTokenSize / 2 +
+            _pitchBoxHeight(fieldHeight, PitchPainter.fullAspectRatio);
+
         final content = _buildMatchContent();
-        if (constraints.maxHeight >= _minMatchTabHeight) return content;
-        // Kısa ekranda rozetler okunamayacak kadar küçülmesin.
+        if (constraints.maxHeight >= minHeight) return content;
         return SingleChildScrollView(
-          child: SizedBox(height: _minMatchTabHeight, child: content),
+          child: SizedBox(height: minHeight, child: content),
         );
       },
     );
   }
+
+  /// İki takımın dizilişteki yerleri, tam sahada.
+  List<Offset> get _matchSpots => [
+    for (final spot in positions(_redSquad.formation)) _toBottomHalf(spot),
+    for (final spot in positions(_blueSquad.formation)) _toTopHalf(spot),
+  ];
 
   Widget _buildMatchContent() {
     return Padding(
@@ -423,9 +450,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
                   Flexible(
                     child: _fitPitch(
                       aspectRatio: PitchPainter.fullAspectRatio,
-                      tokenSize: _fullTokenSize,
+                      bottomSpace: _fullTokenSize / 2,
                       child: _buildPitch(
                         halfOnly: false,
+                        spots: _matchSpots,
                         placements: [
                           // Kırmızı alt yarıda, Mavi üst yarıda aynalanmış.
                           for (final player in _redSquad.players)
@@ -610,10 +638,11 @@ class _TeamsScreenState extends State<TeamsScreen> {
             child: Center(
               child: _fitPitch(
                 aspectRatio: PitchPainter.halfAspectRatio,
-                tokenSize: _halfTokenSize,
+                bottomSpace: _halfTokenSize / 2,
                 child: _buildPitch(
                   halfOnly: true,
                   interactive: true,
+                  spots: positions(squad.formation),
                   placements: [
                     for (final player in squad.players)
                       _Placement(
@@ -670,20 +699,20 @@ class _TeamsScreenState extends State<TeamsScreen> {
   // Saha ve rozetler (iki sekme de kullanır).
 
   /// Sahayı eldeki alana sığdırır. Altta, kale çizgisine yakın kalecinin
-  /// taşan adına yer bırakır.
+  /// taşan adına [bottomSpace] kadar yer bırakır.
   Widget _fitPitch({
     required double aspectRatio,
-    required double tokenSize,
+    required double bottomSpace,
     required Widget child,
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = math.min(
           constraints.maxWidth,
-          (constraints.maxHeight - tokenSize) * aspectRatio,
+          (constraints.maxHeight - bottomSpace) * aspectRatio,
         );
         return Padding(
-          padding: EdgeInsets.only(bottom: tokenSize),
+          padding: EdgeInsets.only(bottom: bottomSpace),
           child: SizedBox(
             width: width,
             height: width / aspectRatio,
@@ -694,11 +723,37 @@ class _TeamsScreenState extends State<TeamsScreen> {
     );
   }
 
+  /// Saha yüksekliği [fieldHeight] olan saha kutusunun yüksekliği
+  /// (kenar payları dahil, bkz. [PitchPainter.fieldRect]).
+  double _pitchBoxHeight(double fieldHeight, double aspectRatio) =>
+      fieldHeight / (1 - 0.08 * aspectRatio);
+
+  /// Dizilişteki aynı hizadaki rozetler arası en dar dikey aralık, saha
+  /// boyuna oranla. Örneğin 1-1-1'de kaleci ile önündeki oyuncu arası.
+  double _narrowestGap(List<Offset> spots) {
+    var gap = 1.0;
+    for (var i = 0; i < spots.length; i++) {
+      for (var j = i + 1; j < spots.length; j++) {
+        if ((spots[i].dx - spots[j].dx).abs() >= _sameColumn) continue;
+        gap = math.min(gap, (spots[i].dy - spots[j].dy).abs());
+      }
+    }
+    return math.max(gap, 0.05);
+  }
+
+  /// [spots]: dizilişteki yerler. Rozetler, aynı hizadakiler üst üste
+  /// binmeyecek kadar küçülür (elle sürüklenen yerler hesaba katılmaz).
   Widget _buildPitch({
     required bool halfOnly,
     required List<_Placement> placements,
+    required List<Offset> spots,
     bool interactive = false,
   }) {
+    final heightFactor =
+        placements.any((p) => p.squad.lineup.isStandInGoalkeeper)
+        ? _standInTokenHeightFactor
+        : _tokenHeightFactor;
+
     // Sürüklenen rozet diğerlerinin üstünde görünsün.
     final ordered = [
       ...placements.where((p) => p.player.id != _draggingId),
@@ -708,11 +763,8 @@ class _TeamsScreenState extends State<TeamsScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final field = PitchPainter.fieldRect(constraints.biggest);
-        // Kısa sahada orta çizginin iki yanındaki rozetler üst üste
-        // binmesin diye küçülür.
-        final tokenSize = halfOnly
-            ? _halfTokenSize
-            : (field.height * 0.1).clamp(_minFullTokenSize, _fullTokenSize);
+        final tokenSize = (_narrowestGap(spots) * field.height / heightFactor)
+            .clamp(_minTokenSize, halfOnly ? _halfTokenSize : _fullTokenSize);
 
         // Rozetlerin adı sahanın dışına taşabilir, kesilmesin.
         return Stack(
@@ -742,7 +794,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
                     field.bottom - p.position.dy * field.height - tokenSize / 2,
                 // Maç sekmesinde dokununca takas sayfası açılır.
                 child: interactive
-                    ? _buildDraggableToken(p, field)
+                    ? _buildDraggableToken(p, field, tokenSize)
                     : GestureDetector(
                         onTap: () => _showSwapSheet(p),
                         child: _buildToken(p, tokenSize),
@@ -772,7 +824,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
     );
   }
 
-  Widget _buildDraggableToken(_Placement p, Rect field) {
+  Widget _buildDraggableToken(_Placement p, Rect field, double size) {
     final squad = p.squad;
     final id = p.player.id;
 
@@ -794,19 +846,19 @@ class _TeamsScreenState extends State<TeamsScreen> {
           );
         });
       },
-      onPanEnd: (_) => _finishDrag(squad, id, field),
-      onPanCancel: () => _finishDrag(squad, id, field),
-      child: _buildToken(p, _halfTokenSize),
+      onPanEnd: (_) => _finishDrag(squad, id, field, size),
+      onPanCancel: () => _finishDrag(squad, id, field, size),
+      child: _buildToken(p, size),
     );
   }
 
   /// Rozet başka bir rozetin üstüne bırakıldıysa iki oyuncu yer değiştirir;
   /// biri kaleciyse kalecilik de geçer. Rozet merkezleri arası mesafe rozet
   /// çapından küçükse üstüne sayılır.
-  void _finishDrag(TeamSquad squad, String id, Rect field) {
+  void _finishDrag(TeamSquad squad, String id, Rect field, double size) {
     final dropped = squad.playerPositions[id]!;
     Player? target;
-    var closest = _halfTokenSize;
+    var closest = size;
 
     for (final other in squad.players) {
       if (other.id == id) continue;

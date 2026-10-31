@@ -115,4 +115,101 @@ void main() {
       expect(tester.widget<PlayerToken>(token('Tolga')).isGoalkeeper, isTrue);
     });
   });
+
+  group('küçük ekranda rozetler üst üste binmez', () {
+    // 3 saha oyuncusu: varsayılan diziliş 1-1-1, herkes ortada tek sırada.
+    const red = [
+      Player(id: 'k', name: 'Kerem', rating: 3, isGoalkeeper: true, number: 1),
+      Player(id: 'a', name: 'Ali', rating: 5, number: 10),
+      Player(id: 'b', name: 'Burak', rating: 4, number: 9),
+      Player(id: 'c', name: 'Can', rating: 2, number: 4),
+    ];
+    const blue = [
+      Player(id: 't', name: 'Tolga', rating: 3, isGoalkeeper: true, number: 12),
+      Player(id: 'e', name: 'Emre', rating: 5, number: 8),
+      Player(id: 's', name: 'Serkan', rating: 4, number: 11),
+      Player(id: 'd', name: 'Deniz', rating: 2, number: 6),
+    ];
+
+    /// Ekrandaki sekmenin rozetleri: dikeyde aynı hizadakiler (daireleri
+    /// yatayda çakışanlar) birbirine binmemeli, rozetler okunacak boyda
+    /// kalmalı.
+    void expectReadableAndApart(WidgetTester tester, Size screen) {
+      final tokens = [
+        for (final element in find.byType(PlayerToken).evaluate())
+          (
+            widget: element.widget as PlayerToken,
+            rect: tester.getRect(find.byWidget(element.widget)),
+          ),
+      ].where((t) => t.rect.center.dx > 0 && t.rect.center.dx < screen.width);
+      expect(tokens.length, 8);
+
+      for (final a in tokens) {
+        expect(a.widget.size, greaterThanOrEqualTo(30), reason: a.widget.name);
+        for (final b in tokens) {
+          if (identical(a, b)) continue;
+          final size = a.widget.size;
+          final sameColumn = (a.rect.center.dx - b.rect.center.dx).abs() < size;
+          if (!sameColumn || a.rect.top > b.rect.top) continue;
+          // a üstte: a'nın ad etiketi b'nin dairesine değmemeli.
+          expect(
+            b.rect.top,
+            greaterThanOrEqualTo(a.rect.bottom - 0.5),
+            reason: '${a.widget.name} ile ${b.widget.name} üst üste',
+          );
+        }
+      }
+    }
+
+    for (final screen in const [Size(360, 640), Size(412, 915)]) {
+      testWidgets('${screen.width.toInt()}x${screen.height.toInt()}', (
+        tester,
+      ) async {
+        await loadAppFonts(tester);
+        tester.view.physicalSize = screen;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        SharedPreferences.setMockInitialValues({});
+        await tester.pumpWidget(
+          testApp(
+            TeamsScreen(
+              players: const [...red, ...blue],
+              result: const TeamResult(teamA: red, teamB: blue),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tam saha: iki takım, sekiz rozet.
+        expectReadableAndApart(tester, screen);
+
+        // Kırmızı sekmesi: yarı saha. Diğer takımın rozetleri yok, kendi
+        // dört rozetine bakılır.
+        await tester.tap(find.text('Kırmızı'));
+        await tester.pumpAndSettle();
+        final half =
+            [
+                  for (final element in find.byType(PlayerToken).evaluate())
+                    tester.getRect(find.byWidget(element.widget)),
+                ]
+                .where((r) => r.center.dx > 0 && r.center.dx < screen.width)
+                .toList()
+              ..sort((x, y) => x.top.compareTo(y.top));
+        expect(half, hasLength(4));
+        final sizes = [
+          for (final element in find.byType(PlayerToken).evaluate())
+            (element.widget as PlayerToken).size,
+        ];
+        expect(sizes.reduce((x, y) => x < y ? x : y), greaterThanOrEqualTo(30));
+        for (var i = 1; i < half.length; i++) {
+          expect(
+            half[i].top,
+            greaterThanOrEqualTo(half[i - 1].bottom - 0.5),
+            reason: '$i. sıradaki rozet üsttekine biniyor',
+          );
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }
