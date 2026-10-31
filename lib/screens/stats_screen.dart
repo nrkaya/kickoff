@@ -1,9 +1,16 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:animations/animations.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/match.dart';
 import '../models/player.dart';
+import '../services/backup.dart';
 import '../services/match_storage.dart';
 import '../services/player_storage.dart';
 import '../services/stats_service.dart';
@@ -22,6 +29,11 @@ import 'match_detail_screen.dart';
 import 'player_card_sheet.dart';
 
 enum _View { players, matches }
+
+enum _BackupAction { export, restore }
+
+/// Bundan büyük dosya bir KickOff yedeği olamaz; belleğe okunmaz.
+const _maxBackupBytes = 5 * 1024 * 1024;
 
 /// Oyuncular görünümündeki sıralama ölçütü.
 enum _Ranking {
@@ -95,10 +107,119 @@ class _StatsScreenState extends State<StatsScreen> {
   Player _playerOf(String playerId) =>
       _players.firstWhere((p) => p.id == playerId);
 
+  void _showMessage(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Tüm oyuncular ve maçlar tek bir JSON dosyası olarak paylaşılır.
+  Future<void> _exportBackup() async {
+    final text = await exportBackup();
+    final directory = await getTemporaryDirectory();
+    final file = File('${directory.path}/${Backup.fileName(DateTime.now())}');
+    await file.writeAsString(text);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'application/json')],
+        subject: 'KickOff yedeği',
+      ),
+    );
+  }
+
+  /// Seçilen yedek dosyası doğrulanır, onay alınınca mevcut verilerin
+  /// yerine yüklenir.
+  Future<void> _restoreBackup() async {
+    final picked = await FilePicker.pickFile();
+    if (picked == null || !mounted) return;
+
+    final Backup backup;
+    try {
+      final size = picked.lengthSync() ?? await picked.length();
+      if (size != null && size > _maxBackupBytes) {
+        throw const BackupFormatException(
+          'Dosya çok büyük, bir KickOff yedeği değil.',
+        );
+      }
+      final bytes = await picked.readAsBytes();
+      backup = Backup.parse(utf8.decode(bytes));
+    } on BackupFormatException catch (e) {
+      if (mounted) _showMessage(e.message);
+      return;
+    } catch (_) {
+      if (mounted) {
+        _showMessage(
+          'Dosya okunamadı. Yedeği dışa aktardığın JSON dosyasını seç.',
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Yedek yüklensin mi?'),
+        content: Text(
+          'Mevcut tüm veriler silinip yedekteki veriler yüklenecek.\n\n'
+          'Yedekte ${backup.players.length} oyuncu ve '
+          '${backup.matches.length} maç var.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Yükle'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await restoreBackup(backup);
+    await _load();
+    if (!mounted) return;
+    _showMessage(
+      'Yedek yüklendi: ${backup.players.length} oyuncu, '
+      '${backup.matches.length} maç',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('İstatistik')),
+      appBar: AppBar(
+        title: const Text('İstatistik'),
+        actions: [
+          PopupMenuButton<_BackupAction>(
+            tooltip: 'Yedekleme',
+            icon: const Icon(Icons.more_vert_rounded),
+            onSelected: (action) => switch (action) {
+              _BackupAction.export => _exportBackup(),
+              _BackupAction.restore => _restoreBackup(),
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: _BackupAction.export,
+                child: ListTile(
+                  leading: Icon(Icons.upload_file_rounded),
+                  title: Text('Yedeği Dışa Aktar'),
+                ),
+              ),
+              PopupMenuItem(
+                value: _BackupAction.restore,
+                child: ListTile(
+                  leading: Icon(Icons.settings_backup_restore_rounded),
+                  title: Text('Yedekten Geri Yükle'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
       body: _buildBody(),
     );
   }
