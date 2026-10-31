@@ -190,15 +190,35 @@ class _PlayersScreenState extends State<PlayersScreen> {
       ),
       body: _buildBody(),
       // Liste yüklenmeden eklenen oyuncu, yüklenen listenin üstüne yazılmasın.
-      floatingActionButton: _isLoading
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _openForm(),
-              tooltip: 'Oyuncu ekle',
-              isExtended: _fabExtended,
-              icon: const Icon(Icons.add),
-              label: Text(turkishUpperCase('Oyuncu Ekle')),
+      floatingActionButton: _isLoading ? null : _buildAddButton(),
+    );
+  }
+
+  /// "Oyuncu Ekle" butonu. Liste kaydırılınca yazısı soluklaşarak kayar ve
+  /// buton sadece + ikonuna küçülür; en üste dönünce yeniden açılır.
+  Widget _buildAddButton() {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: _fabExtended ? 1 : 0),
+      duration: AppMotion.of(context, AppMotion.medium),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) => FloatingActionButton.extended(
+        onPressed: () => _openForm(),
+        tooltip: 'Oyuncu ekle',
+        // Kapalıyken kare (56x56), açıkken normal kenar boşlukları.
+        extendedPadding: EdgeInsetsDirectional.only(start: 16, end: 16 + 4 * t),
+        extendedIconLabelSpacing: 8 * t,
+        icon: const Icon(Icons.add),
+        label: ClipRect(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: t,
+            child: Opacity(
+              opacity: t,
+              child: Text(turkishUpperCase('Oyuncu Ekle')),
             ),
+          ),
+        ),
+      ),
     );
   }
 
