@@ -5,6 +5,7 @@ import '../models/player.dart';
 import '../models/team_result.dart';
 import '../services/share_text.dart';
 import '../services/team_balancer.dart';
+import '../widgets/pitch_painter.dart';
 import '../widgets/star_rating.dart';
 
 class TeamsScreen extends StatefulWidget {
@@ -47,6 +48,18 @@ class _TeamsScreenState extends State<TeamsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildBalanceIndicator(),
+            const SizedBox(height: 16),
+            // GEÇİCİ (Aşama 6B.1): saha çizimini telefonda kontrol etmek için.
+            // 6B.5'te bu ekran sekmeli yapıya geçince kaldırılacak.
+            const AspectRatio(
+              aspectRatio: PitchPainter.fullAspectRatio,
+              child: CustomPaint(painter: PitchPainter()),
+            ),
+            const SizedBox(height: 16),
+            const AspectRatio(
+              aspectRatio: PitchPainter.halfAspectRatio,
+              child: CustomPaint(painter: PitchPainter(halfOnly: true)),
+            ),
             const SizedBox(height: 16),
             _buildTeams(),
           ],

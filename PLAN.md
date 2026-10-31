@@ -34,7 +34,7 @@ Halı saha maçı öncesi oyuncuları **puanlarına göre iki dengeli takıma** 
 | Framework | Flutter (stable), Dart 3, Material 3 |
 | Platform | Android (öncelik). iOS ayrıca gerekmiyor. |
 | Veri saklama | `shared_preferences` ile JSON olarak (oyuncu listesi) |
-| Paylaşma | `share_plus` |
+| Paylaşma | `share_plus` (metin ve görsel), `path_provider` (Aşama 6B'de görsel için) |
 | State | `setState` |
 | ID üretimi | `DateTime.now().microsecondsSinceEpoch.toString()` (ekstra paket gerekmez) |
 | Uygulama adı | Denk (paket adı: `denk`) |
@@ -56,11 +56,17 @@ lib/
     player_form_sheet.dart
     match_setup_screen.dart
     teams_screen.dart
+  models/formation.dart          (Aşama 6B)
+  utils/initials.dart            (Aşama 6B)
   widgets/
     star_rating.dart
+    pitch_painter.dart           (Aşama 6B)
+    player_token.dart            (Aşama 6B)
 test/
   player_test.dart
   team_balancer_test.dart
+  initials_test.dart             (Aşama 6B)
+  formation_test.dart            (Aşama 6B)
 ```
 
 ---
@@ -251,6 +257,97 @@ test/
 3. Metni üreten fonksiyonu arayüzden ayrı ve saf bir fonksiyon olarak yaz: `String buildShareText(TeamResult r)`. Bunun için `test/` içine bir test ekle. Test, metnin iki takım adını ve tüm oyuncu isimlerini içerdiğini kontrol etsin.
 
 **Bitti sayılır:** Tam akış (oyuncu ekle, seç, takım kur, karıştır, paylaş) gerçek cihazda ya da emülatörde çalışıyor.
+
+---
+
+## Aşama 6B - Saha görünümü (kadro ekranı)
+
+FIFA ve PES'teki kadro ekranlarına benzer bir yapı. Takımlar ekranındaki kart görünümü kaldırılıyor, yerine saha üzerinde oyuncuların göründüğü 3 sekmeli bir ekran geliyor. Görsel tarz özgün olacak, FIFA veya PES'in logo, font ya da görselleri kullanılmayacak.
+
+**Bu aşamayı sırayla, alt adımlar halinde yap. Her alt adımdan sonra uygulamayı çalıştırıp kontrol et.**
+
+### 6B.1 - Saha çizimi
+1. `widgets/pitch_painter.dart` içinde bir `CustomPainter` yaz:
+   - Saha dikey (portre) olsun, oranı yaklaşık 2:3 (`AspectRatio(aspectRatio: 0.66)`).
+   - Zemin yeşil olsun, açık ve koyu yeşil yatay şeritlerle (biçilmiş çim görünümü, 8–10 şerit).
+   - Beyaz çizgiler: dış çizgi, orta çizgi, orta yuvarlak ve orta nokta, iki ceza sahası, iki kale alanı, iki kale (saha dışına hafif taşan küçük dikdörtgen).
+   - Çizgi kalınlığı saha genişliğine orantılı olsun ki her ekranda düzgün görünsün.
+   - `bool halfOnly` parametresi olsun. `true` ise sadece yarı saha çizilir: altta kale ve ceza sahası, üstte orta çizgi ve orta yuvarlağın yarısı. Yarı saha görünümünün oranı yaklaşık 1.3 (genişlik/yükseklik) olsun.
+2. Kenarlarda ince bir koyu yeşil boşluk bırakılsın (saha dışı alan).
+
+### 6B.2 - Oyuncu rozeti
+1. `widgets/player_token.dart`:
+   - Takım renginde dolu bir daire. Beyaz kenarlığı ve hafif gölgesi olsun. Tam sahada çap 38, yarı sahada 52 piksel olsun (parametre olarak alınsın).
+   - Dairenin içinde beyaz ve kalın yazıyla ya da **forma numarası** ya da **baş harfler** yazsın.
+   - Dairenin altında küçük beyaz yazıyla oyuncunun ilk adı olsun. Yazının arkasında okunabilirlik için yarı saydam koyu bir hap şeklinde zemin olsun. En fazla 10 karakter, sonra `…`.
+   - Kaleci rozeti farklı renkte olsun (sarı zemin, siyah yazı), takım rengi ince kenarlık olarak görünsün.
+2. `utils/initials.dart` içinde `String initials(String fullName)` fonksiyonunu yaz:
+   - "Muhammed Nur Kaya" için "MK" döner (ilk kelimenin ve son kelimenin baş harfi).
+   - Tek kelimelik isimde ilk iki harfi döner: "Emre" için "EM".
+   - **Türkçe büyük harf dönüşümüne dikkat et.** Dart'ın `toUpperCase()` metodu "i" harfini "I" yapıyor, ama "İ" olmalı. "ı" harfi de "I" olmalı. Bunun için küçük bir yardımcı fonksiyon yaz.
+   - Bunun için test yaz: "ismail yılmaz" için "İY", "ılgaz" için "IL", "Ali" için "AL".
+
+### 6B.3 - Diziliş modeli
+1. `models/formation.dart`:
+   - Bir diziliş, savunmadan hücuma doğru sıra listesi olarak tutulur. Örneğin `[2, 3, 1]` "2-3-1" anlamına gelir. Kaleci bu listeye dahil değildir.
+   - Saha oyuncusu sayısına göre hazır dizilişler:
+     - 3: `1-1-1`, `2-1`, `1-2`
+     - 4: `2-2`, `1-2-1`, `2-1-1`
+     - 5: `2-2-1`, `1-2-2`, `2-1-2`, `3-2`
+     - 6: `2-3-1`, `3-2-1`, `2-2-2`, `3-3`
+     - 7: `3-3-1`, `2-3-2`, `3-2-2`, `2-4-1`
+     - 8: `3-3-2`, `3-4-1`, `4-3-1`
+     - 9 ve üzeri: `4-4-1`, `4-3-2`, `3-4-2`. Toplam tutmazsa son sıraya ekle veya çıkar.
+     - Listede olmayan bir sayı gelirse oyuncuları 3 sıraya olabildiğince eşit böl.
+   - `List<Offset> positions(Formation f)`: Yarı saha içinde normalize koordinatlar (0–1 arası) döner. `y = 0` kendi kalesi (alt), `y = 1` orta çizgi.
+     - Kaleci `(0.5, 0.06)` konumunda.
+     - Sıralar `y = 0.25` ile `y = 0.85` arasına eşit aralıkla yerleşir.
+     - Her sıradaki oyuncular `x = 0.15` ile `x = 0.85` arasına eşit dağılır. Sırada tek oyuncu varsa ortada durur.
+2. Kalecisi olmayan takımda (takımda kaleci işaretli oyuncu yoksa) puanı en düşük oyuncu kaleye konur. Rozetinin altında "(kaleci)" yazar.
+3. Test yaz: Her dizilişte üretilen konum sayısı oyuncu sayısına eşit olmalı ve tüm koordinatlar 0–1 arasında kalmalı.
+
+### 6B.4 - Kadro durumu
+`TeamsScreen` içinde her takım için şunları tut (bellekte tutulur, kalıcı saklamaya gerek yok):
+- Seçili diziliş
+- `Map<String, Offset>`: Oyuncu ID'sine karşılık normalize konum
+- `Map<String, int>`: Oyuncu ID'sine karşılık forma numarası. Varsayılan olarak kaleciye 1, diğerlerine puan sırasına göre 2, 3, 4… verilir.
+- Rozet etiket modu: numara veya baş harf (iki takım için ortak)
+
+**Yeniden Karıştır** butonuna basılınca önce "Diziliş ve yerleşim ayarları sıfırlanacak" onayı sorulsun, ardından her şey varsayılana dönsün.
+
+### 6B.5 - Üç sekmeli Takımlar ekranı
+`teams_screen.dart` dosyasını `DefaultTabController` ve `TabBar` (AppBar altında) ile yeniden düzenle. Sekmeler:
+
+1. **Maç** (genel bakış)
+   - Tam saha çizilir. **Kırmızı takım alt yarıda, Mavi takım üst yarıda** olur, karşılıklı dizilirler. Mavi takımın konumları dikeyde aynalanır: `y_tam = 1 - y_yarı/2` (Mavi), `y_tam = y_yarı/2` (Kırmızı) mantığıyla.
+   - Bu sekmede oyuncular sürüklenemez, sadece gösterilir.
+   - Sahanın üstünde ince bir skor tabelası şeridi olsun: `🔴 Kırmızı  18 — 17  Mavi 🔵` (toplam puanlar) ve altında küçük yazıyla iki takımın dizilişi, örneğin "2-3-1 vs 3-2-1".
+2. **Kırmızı** ve 3. **Mavi** (takım detayı)
+   - Sadece o takımın yarı sahası yakından gösterilir, kale aşağıda olur.
+   - Üstte bir **Diziliş** seçici olsun (`DropdownMenu` veya yatay kaydırılabilir `ChoiceChip` listesi). Diziliş değişince oyuncular yeni konumlarına `AnimatedPositioned` ile kayarak geçer (300 ms).
+   - **Oyuncu sürükleme:** Rozet parmakla sürüklenip istenen yere bırakılabilir. Konum yarı sahanın içinde kalacak şekilde sınırlandırılır. Bir rozet başka bir rozetin üstüne bırakılırsa iki oyuncu yer değiştirir (rozet merkezleri arasındaki mesafe, rozet çapından küçükse yer değiştirme sayılır).
+   - **Rozete dokununca** bir alt sayfa açılır: oyuncu adı, yıldızlar ve forma numarası düzenleme alanı (1–99). Aynı takımda aynı numara varsa uyarı gösterilir.
+   - Altta bir **"Dizilişe Sıfırla"** butonu, elle yapılan konum değişikliklerini geri alır.
+   - Sahanın altında küçük bir yedek listesi gerekmez, herkes sahada.
+3. AppBar sağında bir ikon butonu olsun: **numara / baş harf** geçişi (`Icons.tag` / `Icons.abc`). Seçim üç sekmede birden geçerli olur.
+4. **Yeniden Karıştır** ve **Paylaş** butonları altta sabit kalsın ve üç sekmede de görünsün.
+5. Takım detay sekmelerinde yapılan değişiklikler Maç sekmesine anında yansısın.
+
+### 6B.6 - Kadroyu görsel olarak paylaş (bu aşamanın son adımı)
+1. `flutter pub add path_provider`
+2. Maç sekmesindeki saha ve skor tabelasını bir `RepaintBoundary` içine al.
+3. Paylaş butonuna basınca iki seçenek sunan küçük bir menü açılsın: **"Görsel olarak paylaş"** ve **"Metin olarak paylaş"**.
+   - Görsel seçilirse `RepaintBoundary` görüntüsü `toImage(pixelRatio: 3)` ile PNG olarak alınır, geçici klasöre kaydedilir ve `share_plus` ile resim olarak paylaşılır.
+   - Metin seçilirse Aşama 6'daki mevcut metin paylaşımı kullanılır.
+4. Görselde puanlar ve yıldızlar **görünmesin**, skor tabelasında toplam puan yerine sadece takım adları ve dizilişler yazsın. Bunun için `RepaintBoundary` içindeki tabelaya `forShare` modu ekle.
+
+**Bitti sayılır:**
+- Üç sekme çalışıyor.
+- Diziliş değişince oyuncular animasyonla yer değiştiriyor.
+- Sürükleme ve yer değiştirme çalışıyor ve Maç sekmesine yansıyor.
+- Numara / baş harf geçişi çalışıyor.
+- Görsel paylaşım WhatsApp'a resim gönderiyor.
+- `flutter analyze` ve `flutter test` temiz geçiyor.
 
 ---
 
