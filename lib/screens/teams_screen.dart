@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/formation.dart';
+import '../models/match.dart';
 import '../models/player.dart';
 import '../models/team_result.dart';
 import '../services/share_text.dart';
@@ -83,6 +84,11 @@ class _TeamsScreenState extends State<TeamsScreen> {
   /// "Yeniden Karıştır" ikonunun dönüşü: her basışta bir tur.
   double _shuffleTurns = 0;
 
+  /// Bu kadroyla kaydedilen maç. Varsa buton "Maçı Düzenle" olur ve aynı
+  /// maçı açar; böylece maç iki kez kaydedilmez. Yeniden karıştırınca
+  /// sıfırlanır.
+  Match? _savedMatch;
+
   /// Alttaki ikincil butonlar: sahaya yer kalsın diye biraz alçak.
   static final _secondaryButtonStyle = OutlinedButton.styleFrom(
     minimumSize: const Size(0, 48),
@@ -100,6 +106,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
     _result = result;
     _redSquad = TeamSquad(result.teamA);
     _blueSquad = TeamSquad(result.teamB);
+    _savedMatch = null;
   }
 
   Future<void> _reshuffle() async {
@@ -202,22 +209,27 @@ class _TeamsScreenState extends State<TeamsScreen> {
     );
   }
 
-  void _recordMatch() {
-    Navigator.push(
+  Future<void> _recordMatch() async {
+    final saved = _savedMatch;
+    final match = await Navigator.push<Match>(
       context,
       MaterialPageRoute(
-        builder: (context) => MatchRecordScreen.newMatch(
-          redPlayers: _redSquad.players,
-          bluePlayers: _blueSquad.players,
-          // Kalecisi olmayan takımda kaleye konan oyuncu.
-          redGoalkeeper: _redSquad.lineup.goalkeeper,
-          blueGoalkeeper: _blueSquad.lineup.goalkeeper,
-          redFormation: _redSquad.formation.name,
-          blueFormation: _blueSquad.formation.name,
-          numbers: _matchNumbers,
-        ),
+        builder: (context) => saved != null
+            ? MatchRecordScreen.edit(match: saved)
+            : MatchRecordScreen.newMatch(
+                redPlayers: _redSquad.players,
+                bluePlayers: _blueSquad.players,
+                // Kalecisi olmayan takımda kaleye konan oyuncu.
+                redGoalkeeper: _redSquad.lineup.goalkeeper,
+                blueGoalkeeper: _blueSquad.lineup.goalkeeper,
+                redFormation: _redSquad.formation.name,
+                blueFormation: _blueSquad.formation.name,
+                numbers: _matchNumbers,
+              ),
       ),
     );
+    if (match == null || !mounted) return;
+    setState(() => _savedMatch = match);
   }
 
   /// İki takımın bu maçtaki forma numaraları (oyuncu ID'si → numara).
@@ -319,8 +331,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
                 ),
                 const SizedBox(height: 8),
                 PrimaryButton(
-                  label: 'Maçı Kaydet',
-                  icon: Icons.scoreboard_rounded,
+                  label: _savedMatch == null ? 'Maçı Kaydet' : 'Maçı Düzenle',
+                  icon: _savedMatch == null
+                      ? Icons.scoreboard_rounded
+                      : Icons.edit_rounded,
                   onPressed: _recordMatch,
                 ),
               ],
