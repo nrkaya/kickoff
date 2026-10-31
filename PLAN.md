@@ -1,4 +1,6 @@
-# Denk - Halı Saha Takım Dengeleyici
+# KickOff - Halı Saha Takım Dengeleyici
+
+> Uygulamanın adı sonradan Denk'ten **KickOff**'a değişti. Paket adı (`denk`) aynı kalıyor.
 
 > Bu dosya projenin geliştirme planıdır.
 
@@ -40,7 +42,7 @@ Halı saha maçı öncesi oyuncuları **puanlarına göre iki dengeli takıma** 
 | Maç kayıtları | `shared_preferences`, `matches` anahtarı (Aşama 8) |
 | State | `setState` |
 | ID üretimi | `DateTime.now().microsecondsSinceEpoch.toString()` (ekstra paket gerekmez) |
-| Uygulama adı | Denk (paket adı: `denk`) |
+| Uygulama adı | KickOff (paket adı: `denk`) |
 
 ## Klasör yapısı (hedef)
 
@@ -256,7 +258,7 @@ test/
    - Emre
    ...
 
-   Denk ile oluşturuldu
+   KickOff ile oluşturuldu
    ```
    Puan yıldızları paylaşım metnine **eklenmesin**. Arkadaşlar birbirinin puanını görmesin.
 3. Metni üreten fonksiyonu arayüzden ayrı ve saf bir fonksiyon olarak yaz: `String buildShareText(TeamResult r)`. Bunun için `test/` içine bir test ekle. Test, metnin iki takım adını ve tüm oyuncu isimlerini içerdiğini kontrol etsin.
@@ -610,6 +612,78 @@ Oynanan maçlar kaydedilir. Her oyuncunun istatistikleri tüm maçlar boyunca to
 - Forma numaraları her yerde görünüyor ve eski kayıtlar sorunsuz taşındı.
 - Animasyonlar akıcı çalışıyor.
 - `flutter analyze` ve `flutter test` temiz geçiyor.
+
+---
+
+## Aşama 10 - Kod incelemesi düzeltmeleri ve iyileştirmeler
+
+Bir kod incelemesinde bulunan hatalar ve öneriler. Uygulamanın görünen adı artık **KickOff**. Paket adı `denk` olarak kalıyor, onu değiştirme.
+
+**Kurallar:** Önce 10.1'deki hataları düzelt. Her maddeden sonra `flutter analyze` ve `flutter test` çalıştır, temizse ayrı commit at. Her hata için önce hatayı gösteren bir test yaz, sonra düzelt.
+
+### 10.1 - Hatalar (öncelikli)
+
+1. **Silinen oyuncunun golleri, maç düzenlenince "kendi kalesine" gol olarak görünüyor.**
+   - Oyuncu silindiğinde maçlardan `PlayerMatchStat` kayıtlarını **artık silme**. `MatchStorage.removePlayerStats` fonksiyonunu ve onu çağıran SnackBar/`dispose` mantığını tamamen kaldır. Kariyer toplamlarında silinmiş oyuncular zaten görünmüyor, çünkü `allCareers` sadece kayıtlı oyuncuları hesaplıyor. Böylece maç geçmişi de doğru kalır. *(Bu madde Aşama 8.5.3'ün yerini alır.)*
+   - Maç detayında ve düzenleme ekranında silinmiş oyuncular, maç anındaki isimleriyle ve soluk renkte "(silindi)" etiketiyle görünsün. Düzenleme ekranında silinmiş oyuncuların sayaçları kilitli olsun.
+   - `Match` modeline `redOwnGoals` ve `blueOwnGoals` alanlarını ekle. Kendi kalesine goller artık hesaplanmasın, doğrudan saklansın. Eski kayıtları taşıma: Değer yoksa `skor − oyuncu golleri toplamı` olarak hesapla (0'dan küçükse 0 al) ve bir kez kaydet.
+   - Oyuncu silme onay mesajını şöyle güncelle: "Oyuncu listeden ve istatistik tablolarından kaldırılacak. Maç geçmişinde ismi görünmeye devam edecek."
+   - Test: Golü olan bir oyuncu silindikten sonra maç düzenleme ekranı açılınca kendi kalesine gol sayısının değişmediğini test et.
+
+2. **Sahada kaleci değiştirilemiyor.**
+   - Takım detay sekmesinde rozete dokununca açılan alt sayfaya **"Bu maçta kaleci yap"** butonu ekle. Basınca `Lineup.goalkeeper` o oyuncu olur. Eski kalecinin rozeti normal renge döner, yeni kalecinin rozeti sarı olur ve kale konumuna kayar. Eski kaleci de yeni kalecinin eski yerine geçer.
+   - Kaleci rozeti başka bir oyuncunun üstüne sürüklenip bırakılırsa (yer değiştirme), kalecilik de yer değiştirsin: kalede kim duruyorsa o kaleci olur.
+   - "Maçı Kaydet" ekranı her zaman güncel kaleciyi kullansın.
+   - Test: Kaleci değiştirildikten sonra `Lineup.goalkeeper`'ın yeni oyuncu olduğunu test et.
+
+3. **Türkçe harf karşılaştırma ve sıralama hataları.**
+   - `utils/turkish.dart` içinde şunları topla: `turkishLowerCase`, `turkishUpperCase` ve `int turkishCompare(String a, String b)`. Sıralama `a b c ç d e f g ğ h ı i j k l m n o ö p r s ş t u ü v y z` harf sırasına göre yapılsın.
+   - Projede `.toLowerCase()`, `.toUpperCase()` ve `compareTo` ile isim karşılaştırılan tüm yerleri bul ve bu fonksiyonlarla değiştir (oyuncu sıralama, Maç Kur listesi, aynı isim kontrolü, arama).
+   - Test: Aynı isim kontrolünde "İsmail" ile "ismail"in eşleştiğini, "Çağrı"nın "Cem"den sonra ve "Deniz"den önce sıralandığını test et.
+
+4. **Aynı maç iki kez kaydedilebiliyor.**
+   - `TeamsScreen`, kaydedilen maçı tutsun (`Navigator.push<Match>` ile dönen sonuç). Maç kaydedildikten sonra buton **"Maçı Düzenle"** olsun ve aynı maçı düzenleme modunda açsın.
+   - "Yeniden Karıştır" yapılınca bu bağlantı sıfırlansın, buton tekrar "Maçı Kaydet" olsun.
+
+5. **PlayerStorage'da eşzamanlı yazma koruması yok.**
+   - `MatchStorage`'daki `_queue` mekanizmasının aynısını `PlayerStorage`'a da ekle. Mümkünse ortak bir yardımcıya taşı ki iki yerde aynı kod durmasın.
+
+6. **Türkçe ek hataları (Kemal'ın, Alp'ın gibi).**
+   - `withGenitive` ve `withLocative` fonksiyonlarını tamamen kaldır. Tüm mesajları ek gerektirmeyecek şekilde yeniden yaz. Örneğin "#10 numara zaten Kemal tarafından kullanılıyor" ya da "Kemal · 9 maç". Böylece hiçbir isimde yanlış ek çıkmaz.
+
+### 10.2 - Tasarım tutarlılığı
+1. Maç içi forma numarası alt sayfası (`_JerseyNumberSheet`) uygulamanın geri kalanıyla aynı stilde olsun: temanın dolgulu giriş alanı kullanılsın, `OutlineInputBorder` kaldırılsın, `prefixText: '#'` ve `autofocus: true` eklensin.
+2. İstatistik kürsüsündeki ilk 3 oyuncuya dokununca da oyuncu kartı açılsın (`OpenContainer`, diğer satırlarla aynı şekilde).
+3. Uygulama adı her yerde **KickOff** olsun: `AndroidManifest` etiketi, paylaşım metni ("KickOff ile oluşturuldu"), README ve PLAN.md başlığı.
+
+### 10.3 - Yeni özellikler
+1. **Takımlar arası oyuncu takası:** Maç sekmesinde, bir oyuncunun alt sayfasına **"Takas et"** butonu ekle. Basınca diğer takımın oyuncuları listelenir, birine dokununca iki oyuncu takım değiştirir. Toplam puanlar ve puan farkı animasyonlu olarak güncellenir. Oyuncular, diğer takımda takas ettikleri kişinin saha konumuna geçer. Kaleci kaleciyle takas edilirse kalecilik de geçer.
+2. **Maç Kur'da arama ve hızlı seçim:**
+   - Üste bir arama alanı ekle (`turkishLowerCase` ile filtreleme).
+   - **"Son maçın kadrosu"** butonu ekle. Basınca son kaydedilen maçta oynayan ve hâlâ kayıtlı olan oyuncular seçilir. Hiç maç kaydı yoksa buton görünmesin.
+3. **Fontları uygulamaya göm:**
+   - Barlow Condensed (600, 700, 800) ve Inter (400, 500, 600) dosyalarını `assets/fonts/` klasörüne koy ve `pubspec.yaml`'da tanımla. Fontlar Google Fonts'tan indirilecek, ikisi de OFL lisanslı.
+   - `google_fonts` paketini kaldır.
+   - Uygulama başka bir yerde internet kullanmıyorsa `AndroidManifest.xml`'deki **INTERNET** iznini release yapılandırmasından kaldır (debug için gerekiyorsa `debug` manifestinde kalsın).
+   - Font dosyalarını indiremezsen dur ve kullanıcıdan indirmesini iste.
+4. **Yedekleme (dışa ve içe aktarma):**
+   - İstatistik sekmesinin sağ üstüne bir menü ekle: **"Yedeği Dışa Aktar"** ve **"Yedekten Geri Yükle"**.
+   - Dışa aktarma: Tüm oyuncular ve maçlar tek bir JSON dosyası olarak (`kickoff_yedek_2026-10-31.json`) `share_plus` ile paylaşılır. JSON'da `version: 1` alanı olsun.
+   - İçe aktarma: `file_picker` paketiyle bir JSON dosyası seçilir. Dosya doğrulanır, ardından "Mevcut tüm veriler silinip yedekteki veriler yüklenecek" onayı sorulur ve veriler yüklenir. Bozuk veya yanlış bir dosya seçilirse uygulama çökmez, anlaşılır bir hata mesajı gösterilir.
+   - Test: Dışa aktarılan veri içe aktarılınca oyuncuların ve maçların birebir aynı geldiğini test et.
+
+### 10.4 - Widget testleri
+`testWidgets` ile şu testleri ekle:
+1. Maç kayıt ekranında, takımın gol toplamı kadar asist girildiğinde asist `+` butonunun pasif olduğunu test et.
+2. Oyuncu formunda boş isimle kaydetmeye çalışınca hata göründüğünü test et.
+3. Oyuncu formunda aynı isimle kaydetmeye çalışınca uyarı göründüğünü test et (büyük/küçük harf ve Türkçe karakter farkıyla da).
+4. Kaleci değiştirildikten sonra kayıt ekranında yeni kalecinin kurtarış sayaçlarını gösterdiğini test et.
+
+### 10.5 - Bitiş
+1. README'yi güncelle. Ekran görüntüleri bölümünün hâlâ boş olduğunu kullanıcıya hatırlat.
+2. Release APK'yı yeniden üret ve commit at.
+
+**Bitti sayılır:** 10.1'deki tüm hatalar testleriyle birlikte düzeltildi, 10.2 ve 10.3 çalışıyor, `flutter analyze` ve `flutter test` temiz geçiyor.
 
 ---
 
