@@ -71,7 +71,7 @@ Puan tabanlı açgözlü (greedy) bir algoritma kullanılır:
 - `flutter_localizations` (Flutter SDK): tarih seçici gibi hazır bileşenlerin Türkçe görünmesi için
 - [`share_plus`](https://pub.dev/packages/share_plus): kadroyu metin ya da görsel olarak paylaşmak için
 - [`path_provider`](https://pub.dev/packages/path_provider): paylaşılacak görseli geçici klasöre kaydetmek için
-- [`google_fonts`](https://pub.dev/packages/google_fonts): Barlow Condensed ve Inter yazı tipleri. Yazı tipleri ilk açılışta indirilip telefonda saklanır, bu yüzden uygulama internet izni ister; indirilemezse sistem yazı tipi kullanılır
+- Yazı tipleri (Barlow Condensed ve Inter) uygulamaya gömülüdür (`assets/fonts/`, SIL Open Font License). Uygulama internet izni istemez
 - [`flutter_animate`](https://pub.dev/packages/flutter_animate): listelerin sırayla belirmesi gibi kısa animasyonlar için
 - [`animations`](https://pub.dev/packages/animations): sayfa ve sekme geçişleri, oyuncu kartının büyüyerek açılması için
 - Saha çizimi `CustomPainter` ile, paket kullanılmadan yapılır

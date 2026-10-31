@@ -1,6 +1,5 @@
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
@@ -15,6 +14,10 @@ class AppTheme {
   /// Sayılar değişirken yazı titremesin: her rakam aynı genişlikte.
   static const tabularFigures = [FontFeature.tabularFigures()];
 
+  /// Uygulamaya gömülü yazı tipleri (`assets/fonts/`, pubspec.yaml).
+  static const barlowCondensed = 'BarlowCondensed';
+  static const inter = 'Inter';
+
   static ThemeData dark() => _build(AppColors.dark, Brightness.dark);
 
   static ThemeData light() => _build(AppColors.light, Brightness.light);
@@ -27,7 +30,8 @@ class AppTheme {
     double? letterSpacing,
     double? height,
   }) {
-    return GoogleFonts.barlowCondensed(
+    return TextStyle(
+      fontFamily: barlowCondensed,
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
@@ -67,19 +71,17 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
+      // Gövde Inter, başlıklar ve sayılar Barlow Condensed.
+      fontFamily: inter,
     );
 
-    // Gövde Inter, başlıklar ve sayılar Barlow Condensed.
-    // (google_fonts'un hazır TextTheme fonksiyonları bu Flutter sürümündeki
-    // TextTheme türüyle uyuşmuyor; stiller tek tek dönüştürülür.)
     final t = base.textTheme.apply(
       bodyColor: c.textPrimary,
       displayColor: c.textPrimary,
     );
-    TextStyle inter(TextStyle? style) => GoogleFonts.inter(textStyle: style);
     TextStyle heading(TextStyle? style, FontWeight weight) {
-      return GoogleFonts.barlowCondensed(
-        textStyle: style,
+      return (style ?? const TextStyle()).copyWith(
+        fontFamily: barlowCondensed,
         fontWeight: weight,
         fontFeatures: tabularFigures,
       );
@@ -93,14 +95,6 @@ class AppTheme {
       headlineMedium: heading(t.headlineMedium, FontWeight.w700),
       headlineSmall: heading(t.headlineSmall, FontWeight.w700),
       titleLarge: heading(t.titleLarge, FontWeight.w700),
-      titleMedium: inter(t.titleMedium),
-      titleSmall: inter(t.titleSmall),
-      bodyLarge: inter(t.bodyLarge),
-      bodyMedium: inter(t.bodyMedium),
-      bodySmall: inter(t.bodySmall),
-      labelLarge: inter(t.labelLarge),
-      labelMedium: inter(t.labelMedium),
-      labelSmall: inter(t.labelSmall),
     );
 
     final buttonText = condensed(
@@ -165,7 +159,7 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: c.accent,
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600),
+          textStyle: TextStyle(fontFamily: inter, fontWeight: FontWeight.w600),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -187,7 +181,8 @@ class AppTheme {
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => GoogleFonts.inter(
+          (states) => TextStyle(
+            fontFamily: inter,
             fontSize: 12,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w700
@@ -225,11 +220,13 @@ class AppTheme {
         checkmarkColor: c.onAccent,
         side: BorderSide(color: c.outline),
         shape: const StadiumBorder(),
-        labelStyle: GoogleFonts.inter(
+        labelStyle: TextStyle(
+          fontFamily: inter,
           fontWeight: FontWeight.w600,
           color: c.textPrimary,
         ),
-        secondaryLabelStyle: GoogleFonts.inter(
+        secondaryLabelStyle: TextStyle(
+          fontFamily: inter,
           fontWeight: FontWeight.w600,
           color: c.onAccent,
         ),
@@ -253,7 +250,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: c.surfaceHigh,
-        contentTextStyle: GoogleFonts.inter(color: c.textPrimary),
+        contentTextStyle: TextStyle(fontFamily: inter, color: c.textPrimary),
         actionTextColor: c.accent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(inputRadius),

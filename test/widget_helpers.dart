@@ -1,16 +1,11 @@
 import 'package:denk/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-/// Widget testlerinin ortak hazırlığı: yazı tipleri internetten
-/// indirilmez, Türkçe tarih biçimi yüklenir.
+/// Widget testlerinin ortak hazırlığı: Türkçe tarih biçimi yüklenir.
 void setUpWidgetTests() {
-  setUpAll(() async {
-    GoogleFonts.config.allowRuntimeFetching = false;
-    await initializeDateFormatting('tr_TR');
-  });
+  setUpAll(() => initializeDateFormatting('tr_TR'));
 }
 
 /// Ekranı uygulamanın temasıyla açar.
