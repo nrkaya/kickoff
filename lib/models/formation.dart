@@ -245,6 +245,34 @@ class TeamSquad {
   /// Oyuncuyu bu maç için kaleye geçirir; eski kaleci onun yerine geçer.
   void makeGoalkeeper(Player player) => swapPlayers(lineup.goalkeeper, player);
 
+  /// Takımlar arası takas: [outgoing] takımdan çıkar, yerine [incoming]
+  /// gelir. Gelen, gidenin saha konumuna ve dizilişteki sırasına geçer;
+  /// giden kaleciyse kaleci o olur. Kendi numarası takımda kullanılıyorsa o
+  /// maç için boş bir numara alır.
+  void replacePlayer(Player outgoing, Player incoming) {
+    players[players.indexOf(outgoing)] = incoming;
+    playerPositions[incoming.id] = playerPositions.remove(outgoing.id)!;
+
+    jerseyNumbers.remove(outgoing.id);
+    final used = jerseyNumbers.values.toSet();
+    final number = incoming.number;
+    jerseyNumbers[incoming.id] = number > 0 && !used.contains(number)
+        ? number
+        : smallestFreeNumber({
+            ...used,
+            for (final player in players)
+              if (player.number > 0) player.number,
+          });
+
+    final wasGoalkeeper = lineup.goalkeeper == outgoing;
+    final goalkeeper = wasGoalkeeper ? incoming : lineup.goalkeeper;
+    lineup = Lineup(
+      goalkeeper: goalkeeper,
+      isStandInGoalkeeper: !wasGoalkeeper && lineup.isStandInGoalkeeper,
+      fieldPlayers: players.where((p) => p != goalkeeper).toList(),
+    );
+  }
+
   /// Puana göre azalan sıralar. Eşit puanlılar mevcut sırasını korur.
   static List<Player> _byRating(List<Player> list) {
     final order = {for (var i = 0; i < list.length; i++) list[i].id: i};

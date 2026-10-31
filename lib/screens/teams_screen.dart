@@ -22,6 +22,7 @@ import '../utils/turkish.dart';
 import '../widgets/pitch_painter.dart';
 import '../widgets/app_card.dart';
 import '../widgets/number_tag.dart';
+import '../widgets/player_avatar.dart';
 import '../widgets/player_token.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/star_rating.dart';
@@ -107,6 +108,46 @@ class _TeamsScreenState extends State<TeamsScreen> {
     _redSquad = TeamSquad(result.teamA);
     _blueSquad = TeamSquad(result.teamB);
     _savedMatch = null;
+    _lineupVersion++;
+  }
+
+  /// Her yeni kadroda artar: toplam puanlar 0'dan sayarak başlar. Takasta
+  /// değişmez; puanlar eski değerden yenisine kayar.
+  int _lineupVersion = 0;
+
+  /// Maç sekmesinde rozete dokununca: oyuncuyu diğer takımdan biriyle
+  /// takas etme sayfası.
+  Future<void> _showSwapSheet(_Placement p) async {
+    final isRed = p.squad == _redSquad;
+    final opponent = isRed ? _blueSquad : _redSquad;
+    final colors = context.appColors;
+
+    final partner = await showModalBottomSheet<Player>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _SwapSheet(
+        player: p.player,
+        squad: p.squad,
+        teamName: isRed ? 'Kırmızı' : 'Mavi',
+        opponent: opponent,
+        opponentColor: isRed ? colors.blue : colors.red,
+      ),
+    );
+    if (partner == null || !mounted) return;
+
+    final red = isRed ? p.player : partner;
+    final blue = isRed ? partner : p.player;
+    HapticFeedback.mediumImpact();
+    // Rozetler kayarak birbirinin yerine geçer, puanlar sayarak güncellenir.
+    setState(() {
+      _redSquad.replacePlayer(red, blue);
+      _blueSquad.replacePlayer(blue, red);
+      _result = TeamResult(
+        teamA: [for (final x in _result.teamA) x == red ? blue : x],
+        teamB: [for (final x in _result.teamB) x == blue ? red : x],
+      );
+    });
   }
 
   Future<void> _reshuffle() async {
@@ -444,9 +485,37 @@ class _TeamsScreenState extends State<TeamsScreen> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(
-              'VS',
-              style: AppTheme.condensed(fontSize: 16, color: colors.textMuted),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'VS',
+                  style: AppTheme.condensed(
+                    fontSize: 16,
+                    color: colors.textMuted,
+                  ),
+                ),
+                if (!_forShare)
+                  // Puan farkı; takasta eski değerden yenisine kayar.
+                  TweenAnimationBuilder<double>(
+                    key: ValueKey(_lineupVersion),
+                    tween: Tween(end: _result.difference.toDouble()),
+                    duration: AppMotion.of(
+                      context,
+                      const Duration(milliseconds: 600),
+                    ),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, _) => Text(
+                      'FARK ${value.round()}',
+                      style: AppTheme.condensed(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textMuted,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           Expanded(
@@ -493,9 +562,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
         ),
       ],
     );
-    // Toplam puan 0'dan sayarak artar; yeniden karıştırınca baştan.
+    // Toplam puan 0'dan sayarak artar; yeniden karıştırınca baştan, takasta
+    // eski değerden yenisine.
     final score = TweenAnimationBuilder<double>(
-      key: ValueKey(_result),
+      key: ValueKey(_lineupVersion),
       tween: Tween(begin: 0, end: total.toDouble()),
       duration: AppMotion.of(context, const Duration(milliseconds: 600)),
       curve: Curves.easeOutCubic,
@@ -670,9 +740,13 @@ class _TeamsScreenState extends State<TeamsScreen> {
                     field.left + p.position.dx * field.width - tokenSize * 1.2,
                 top:
                     field.bottom - p.position.dy * field.height - tokenSize / 2,
+                // Maç sekmesinde dokununca takas sayfası açılır.
                 child: interactive
                     ? _buildDraggableToken(p, field)
-                    : _buildToken(p, tokenSize),
+                    : GestureDetector(
+                        onTap: () => _showSwapSheet(p),
+                        child: _buildToken(p, tokenSize),
+                      ),
               ),
           ],
         );
@@ -884,6 +958,127 @@ class _JerseyNumberSheetState extends State<_JerseyNumberSheet> {
                 label: const Text('Bu maçta kaleci yap'),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Maç sekmesinde rozete dokununca açılan sayfa. "Takas et" basılınca
+/// diğer takımın oyuncuları listelenir; seçilen oyuncuyla dönülür.
+class _SwapSheet extends StatefulWidget {
+  final Player player;
+  final TeamSquad squad;
+  final String teamName;
+  final TeamSquad opponent;
+  final Color opponentColor;
+
+  const _SwapSheet({
+    required this.player,
+    required this.squad,
+    required this.teamName,
+    required this.opponent,
+    required this.opponentColor,
+  });
+
+  @override
+  State<_SwapSheet> createState() => _SwapSheetState();
+}
+
+class _SwapSheetState extends State<_SwapSheet> {
+  /// Takas edilecek oyuncu seçiliyor mu.
+  bool _choosing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
+    final lineup = widget.squad.lineup;
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: AnimatedSize(
+          duration: AppMotion.of(context, AppMotion.medium),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              NameWithNumber(
+                name: widget.player.name,
+                number: widget.squad.jerseyNumbers[widget.player.id] ?? 0,
+                style: textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  StarRating(rating: widget.player.rating, size: 20),
+                  const SizedBox(width: 12),
+                  Text(
+                    widget.player == lineup.goalkeeper
+                        ? '${widget.teamName} · Kaleci'
+                        : widget.teamName,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (!_choosing)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => setState(() => _choosing = true),
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                  label: const Text('Takas et'),
+                )
+              else ...[
+                Text('Kiminle takas edilsin?', style: textTheme.titleSmall),
+                const SizedBox(height: 8),
+                for (final other in widget.opponent.players)
+                  _buildOpponent(other),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOpponent(Player other) {
+    final isKeeper = other == widget.opponent.lineup.goalkeeper;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        onTap: () => Navigator.pop(context, other),
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: widget.opponentColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 12),
+            PlayerAvatar(name: other.name, isGoalkeeper: isKeeper, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: NameWithNumber(
+                name: other.name,
+                number: widget.opponent.jerseyNumbers[other.id] ?? 0,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            StarRating(rating: other.rating, size: 14),
           ],
         ),
       ),

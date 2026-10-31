@@ -175,6 +175,64 @@ void main() {
     });
   });
 
+  group('takımlar arası takas (replacePlayer)', () {
+    const keeper = Player(
+      id: 'k',
+      name: 'Kerem',
+      rating: 3,
+      isGoalkeeper: true,
+      number: 1,
+    );
+    const ali = Player(id: 'a', name: 'Ali', rating: 5, number: 10);
+    const burak = Player(id: 'b', name: 'Burak', rating: 2, number: 9);
+    const team = [keeper, ali, burak];
+
+    test('gelen oyuncu gidenin yerine ve sırasına geçer', () {
+      final squad = TeamSquad(team);
+      final burakSpot = squad.playerPositions['b'];
+      final burakIndex = squad.players.indexOf(burak);
+      const serkan = Player(id: 's', name: 'Serkan', rating: 3, number: 11);
+
+      squad.replacePlayer(burak, serkan);
+
+      expect(squad.playerPositions['s'], burakSpot);
+      expect(squad.playerPositions.containsKey('b'), isFalse);
+      expect(squad.players[burakIndex], serkan);
+      expect(squad.lineup.goalkeeper, keeper);
+      expect(squad.lineup.fieldPlayers, unorderedEquals([ali, serkan]));
+      expect(squad.jerseyNumbers['s'], 11);
+      expect(squad.jerseyNumbers.containsKey('b'), isFalse);
+    });
+
+    test('kalecinin yerine gelen kaleci olur', () {
+      final squad = TeamSquad(team);
+      const tolga = Player(
+        id: 't',
+        name: 'Tolga',
+        rating: 3,
+        isGoalkeeper: true,
+        number: 12,
+      );
+
+      squad.replacePlayer(keeper, tolga);
+
+      expect(squad.lineup.goalkeeper, tolga);
+      expect(squad.lineup.isStandInGoalkeeper, isFalse);
+      expect(squad.players.first, tolga);
+    });
+
+    test('numarası takımda kullanılıyorsa o maç için boş numara alır', () {
+      final squad = TeamSquad(team);
+      const other = Player(id: 'o', name: 'Onur', rating: 2, number: 10);
+
+      squad.replacePlayer(burak, other);
+
+      expect(squad.jerseyNumbers['a'], 10);
+      expect(squad.jerseyNumbers['o'], isNot(10));
+      expect(squad.hasTemporaryNumber(other), isTrue);
+    });
+  });
+
   group('kaleci değiştirme', () {
     const keeper = Player(
       id: 'k',
