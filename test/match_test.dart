@@ -1,0 +1,121 @@
+import 'dart:convert';
+
+import 'package:denk/models/match.dart';
+import 'package:denk/services/match_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Match sampleMatch({String id = 'm1', DateTime? date}) {
+  return Match(
+    id: id,
+    date: date ?? DateTime(2026, 10, 31, 20, 30),
+    redScore: 4,
+    blueScore: 3,
+    redFormation: '2-3-1',
+    blueFormation: '3-2-1',
+    stats: const [
+      PlayerMatchStat(
+        playerId: 'p1',
+        playerName: 'Ahmet',
+        team: PlayerMatchStat.red,
+        playedGoalkeeper: true,
+        saves: 5,
+        goalsConceded: 3,
+      ),
+      PlayerMatchStat(
+        playerId: 'p2',
+        playerName: 'Mehmet',
+        team: PlayerMatchStat.blue,
+        goals: 2,
+        assists: 1,
+      ),
+    ],
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('toJson ve fromJson sonrası değerler aynı kalıyor', () {
+    final match = sampleMatch();
+
+    // Gerçek kayıttaki gibi önce metne çevrilip geri okunur.
+    final copy = Match.fromJson(
+      jsonDecode(jsonEncode(match.toJson())) as Map<String, dynamic>,
+    );
+
+    expect(copy.id, 'm1');
+    expect(copy.date, DateTime(2026, 10, 31, 20, 30));
+    expect(copy.redScore, 4);
+    expect(copy.blueScore, 3);
+    expect(copy.redFormation, '2-3-1');
+    expect(copy.blueFormation, '3-2-1');
+    expect(copy.stats, hasLength(2));
+
+    final keeper = copy.stats[0];
+    expect(keeper.playerId, 'p1');
+    expect(keeper.playerName, 'Ahmet');
+    expect(keeper.team, PlayerMatchStat.red);
+    expect(keeper.playedGoalkeeper, isTrue);
+    expect(keeper.saves, 5);
+    expect(keeper.goalsConceded, 3);
+
+    final striker = copy.stats[1];
+    expect(striker.team, PlayerMatchStat.blue);
+    expect(striker.playedGoalkeeper, isFalse);
+    expect(striker.goals, 2);
+    expect(striker.assists, 1);
+  });
+
+  test('eksik veya bozuk alanlarda 0 kullanılıyor, çökmüyor', () {
+    final match = Match.fromJson({
+      'id': 'm2',
+      'date': 'bozuk tarih',
+      'redScore': 'üç',
+      'stats': [
+        {'playerId': 'p1', 'goals': null, 'assists': 2.0, 'saves': -4},
+        'bozuk satır',
+      ],
+    });
+
+    expect(match.redScore, 0);
+    expect(match.blueScore, 0);
+    expect(match.redFormation, '');
+    expect(match.stats, hasLength(1));
+    expect(match.stats.single.goals, 0);
+    expect(match.stats.single.assists, 2);
+    expect(match.stats.single.saves, 0);
+    expect(match.stats.single.goalsConceded, 0);
+    expect(match.stats.single.playedGoalkeeper, isFalse);
+  });
+
+  test('copyWith sadece verilen alanları değiştiriyor', () {
+    final match = sampleMatch().copyWith(redScore: 5);
+    expect(match.redScore, 5);
+    expect(match.blueScore, 3);
+
+    final stat = match.stats[1].copyWith(goals: 3);
+    expect(stat.goals, 3);
+    expect(stat.assists, 1);
+  });
+
+  test('kayıt: maçlar yeniden eskiye sıralı dönüyor', () async {
+    SharedPreferences.setMockInitialValues({});
+    await MatchStorage.saveMatches([
+      sampleMatch(id: 'eski', date: DateTime(2026, 9, 1)),
+      sampleMatch(id: 'yeni', date: DateTime(2026, 10, 31)),
+      sampleMatch(id: 'orta', date: DateTime(2026, 10, 1)),
+    ]);
+
+    final matches = await MatchStorage.loadMatches();
+    expect(matches.map((m) => m.id), ['yeni', 'orta', 'eski']);
+  });
+
+  test('kayıt yoksa ya da bozuksa boş liste', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(await MatchStorage.loadMatches(), isEmpty);
+
+    SharedPreferences.setMockInitialValues({'matches': '{bozuk'});
+    expect(await MatchStorage.loadMatches(), isEmpty);
+  });
+}

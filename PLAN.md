@@ -35,6 +35,8 @@ Halı saha maçı öncesi oyuncuları **puanlarına göre iki dengeli takıma** 
 | Platform | Android (öncelik). iOS ayrıca gerekmiyor. |
 | Veri saklama | `shared_preferences` ile JSON olarak (oyuncu listesi) |
 | Paylaşma | `share_plus` (metin ve görsel), `path_provider` (Aşama 6B'de görsel için) |
+| Tarih formatı | `intl` (Aşama 8) |
+| Maç kayıtları | `shared_preferences`, `matches` anahtarı (Aşama 8) |
 | State | `setState` |
 | ID üretimi | `DateTime.now().microsecondsSinceEpoch.toString()` (ekstra paket gerekmez) |
 | Uygulama adı | Denk (paket adı: `denk`) |
@@ -67,6 +69,8 @@ test/
   team_balancer_test.dart
   initials_test.dart             (Aşama 6B)
   formation_test.dart            (Aşama 6B)
+  match_test.dart                (Aşama 8)
+  stats_service_test.dart        (Aşama 8)
 ```
 
 ---
@@ -370,12 +374,128 @@ FIFA ve PES'teki kadro ekranlarına benzer bir yapı. Takımlar ekranındaki kar
 
 ---
 
+## Aşama 8 - Maç kaydı ve oyuncu istatistikleri
+
+Oynanan maçlar kaydedilir. Her oyuncunun istatistikleri tüm maçlar boyunca toplanır. Bir oyuncu silinmedikçe istatistikleri kalıcı olarak durur.
+
+**Temel kural:** Kariyer istatistikleri ayrı bir sayaç olarak **saklanmaz**. Kayıtlı maçlardan her seferinde **hesaplanır**. Böylece bir maç düzenlendiğinde ya da silindiğinde toplamlar kendiliğinden doğru kalır.
+
+**Bu aşamayı sırayla, alt adımlar halinde yap. Her alt adımdan sonra dur ve kullanıcının kontrol etmesini bekle.**
+
+### 8.1 - Veri modeli ve kayıt
+1. `models/match.dart`:
+   ```dart
+   class PlayerMatchStat {
+     final String playerId;
+     final String playerName;   // maç anındaki isim (geçmişte göstermek için)
+     final String team;         // 'red' veya 'blue'
+     final bool playedGoalkeeper;
+     final int goals;           // saha oyuncusu
+     final int assists;         // saha oyuncusu
+     final int saves;           // kaleci
+     final int goalsConceded;   // kaleci
+   }
+
+   class Match {
+     final String id;
+     final DateTime date;
+     final int redScore;
+     final int blueScore;
+     final String redFormation;   // örn. "2-3-1"
+     final String blueFormation;
+     final List<PlayerMatchStat> stats;
+   }
+   ```
+   - `toJson`, `fromJson` ve `copyWith` ekle. Eksik veya bozuk alanlarda varsayılan olarak 0 kullanılsın, uygulama çökmesin.
+2. `services/match_storage.dart`: `loadMatches()`, `saveMatches(List<Match>)`. `shared_preferences`'ta `matches` anahtarı kullanılsın. Maçlar tarihe göre yeniden eskiye sıralı dönsün.
+3. Test: JSON'a çevirip geri okuyunca değerlerin aynı kaldığını test et.
+
+### 8.2 - İstatistik hesaplama (saf fonksiyonlar)
+1. `services/stats_service.dart`:
+   ```dart
+   class PlayerCareer {
+     final String playerId;
+     int matches, wins, draws, losses;
+     int goals, assists;                                // saha oyuncusu olarak
+     int gkMatches, saves, goalsConceded, cleanSheets;  // kaleci olarak
+     int get goalContributions => goals + assists;
+   }
+   PlayerCareer careerFor(String playerId, List<Match> matches);
+   List<PlayerCareer> allCareers(List<Player> players, List<Match> matches);
+   ```
+   - Galibiyet, beraberlik ve mağlubiyet, oyuncunun takımının skoruna göre hesaplanır.
+   - **Gol yemeden biten maç (clean sheet):** Oyuncu o maçta kaleciyse ve `goalsConceded == 0` ise sayılır.
+   - `allCareers` sadece **şu an kayıtlı** oyuncular için sonuç döner. Silinmiş oyuncuların eski kayıtları toplamlara karışmaz.
+2. `test/stats_service_test.dart` içinde şu durumları test et:
+   - 3 maçlık örnek veride gol ve asist toplamları doğru çıkıyor.
+   - Galibiyet, beraberlik ve mağlubiyet doğru sayılıyor.
+   - Clean sheet sadece kalecide ve 0 gol yenen maçta sayılıyor.
+   - Bir maç silinince toplamlar düşüyor.
+   - Silinmiş bir oyuncu `allCareers` sonucunda yer almıyor.
+
+### 8.3 - Maç kaydetme ekranı
+1. Takımlar ekranının alt butonlarına **"Maçı Kaydet"** butonu ekle (`Icons.scoreboard`). Basınca `screens/match_record_screen.dart` açılsın. Bu ekrana şunlar gönderilsin: iki takımın oyuncuları, her takımın kalecisi (Aşama 6B'deki kaleci, kalecisi olmayan takımda kaleye konan oyuncu) ve dizilişler.
+2. Ekran düzeni:
+   - Üstte büyük bir skor tabelası: `Kırmızı 4 — 3 Mavi`. Skor **otomatik hesaplanır**: takımdaki oyuncuların gollerinin toplamı artı aşağıdaki "Kendi kalesine" sayısı.
+   - Altında maç tarihi olsun. Varsayılan bugün, dokununca `showDatePicker` açılsın.
+   - Ardından iki bölüm gelsin: **Kırmızı Takım** ve **Mavi Takım**. İsterlerse sekmeyle de ayrılabilir, telefonda hangisi daha rahatsa onu seç.
+   - Her bölümde:
+     - **Kaleci satırı** (sarı rozetle): **Kurtarış** ve **Yenen Gol** sayaçları. Yenen gol varsayılan olarak rakip takımın skoruna eşit olur ve skor değiştikçe kendini günceller. Kullanıcı elle değiştirirse otomatik güncelleme o maç için durur.
+     - **Saha oyuncusu satırları:** İsim, ardından **Gol** ve **Asist** sayaçları.
+     - Bölümün en altında **"Kendi kalesine (rakibe yazılır)"** sayacı olsun.
+   - Sayaçlar `−` ve `+` butonları ve aradaki sayıdan oluşan küçük bir widget olsun (`widgets/counter.dart`). En düşük değer 0. Hızlı giriş için büyük dokunma alanı olsun (en az 40x40).
+3. Doğrulama:
+   - Bir takımın asist toplamı, o takımın oyuncularının gol toplamını geçemez. Geçerse asist `+` butonu pasif olsun ve kısa bir uyarı gösterilsin.
+4. **Kaydet** butonu:
+   - Skor 0-0 ise ve hiç istatistik girilmediyse "Boş maç kaydedilsin mi?" onayı sorulsun.
+   - Kaydedilince `Match` oluşturulur ve `saveMatches` ile saklanır. "Maç kaydedildi" mesajı görünür ve önceki ekrana dönülür.
+5. Kaydedilmeden geri tuşuna basılırsa ve veri girilmişse "Kaydedilmemiş değişiklikler kaybolacak" onayı sorulsun (`PopScope`).
+
+### 8.4 - İstatistik sekmesi
+1. `HomeShell` alt menüsüne üçüncü sekme ekle: **İstatistik** (`Icons.leaderboard`). Sekme her açıldığında veriler yeniden yüklensin.
+2. Sekmenin üstünde `SegmentedButton` ile iki görünüm olsun: **Oyuncular** ve **Maçlar**.
+3. **Oyuncular görünümü** (sıralama tablosu):
+   - Üstte bir sıralama ölçütü seçilir (`ChoiceChip`): **Gol**, **Asist**, **Gol+Asist**, **Maç**, **Galibiyet**.
+   - Liste: sıra numarası, isim, seçili ölçütün değeri büyük yazıyla, yanında küçük yazıyla "12 maç · 8G 2B 2M". İlk üç sırada altın, gümüş ve bronz renkli sıra rozeti olsun.
+   - 0 maçı olan oyuncular listenin sonunda soluk renkte görünsün.
+   - Listenin altında ayrı bir **Kaleciler** bölümü olsun. Kalecilik yapmış oyuncular listelenir: kaleci maç sayısı, kurtarış, yenen gol, gol yemeden biten maç ve maç başına yenen gol (bir ondalık basamak). Varsayılan sıralama kurtarışa göredir.
+   - Hiç maç kaydı yoksa şu mesaj görünsün: "Henüz kayıtlı maç yok. Takımları kurup maç sonunda 'Maçı Kaydet'e bas."
+4. **Maçlar görünümü** (geçmiş):
+   - Her satırda tarih (örn. "31 Eki 2026, Cumartesi"), skor ve dizilişler görünür. Kazanan takımın skoru kalın yazılır.
+   - Satıra dokununca **maç detayı** açılır: skor, iki takımın oyuncuları ve her birinin istatistikleri. Silinmiş oyuncular da maç anındaki isimleriyle görünür.
+   - Detay ekranında **Düzenle** butonu olsun. Aynı kayıt ekranı mevcut verilerle açılır, kaydedince maç güncellenir. Böylece sonradan unutulan gol veya asist eklenebilir.
+   - Detay ekranında **Sil** butonu da olsun (onay sorulur).
+   - Tarih formatı için `flutter pub add intl` kullan ve Türkçe locale'i (`tr_TR`) ayarla.
+
+### 8.5 - Oyuncu kartı ve silme davranışı
+1. Oyuncular ekranındaki her satırın altına, maçı olan oyuncular için küçük bir özet ekle: `⚽ 12  🅰️ 5  🏟️ 9 maç`. Kalecilik yapmışsa `🧤 23 kurtarış` da eklenir.
+2. Oyuncuya **uzun basınca** (normal dokunma düzenleme formunu açmaya devam eder) bir **oyuncu kartı** alt sayfası açılsın: büyük rozet, isim, yıldızlar ve kariyer istatistikleri (Maç, G-B-M, Gol, Asist, Gol+Asist). Kalecilik yaptıysa Kurtarış, Yenen gol ve Gol yemeden biten maç da gösterilir. Son 5 maçın sonucu küçük renkli dairelerle gösterilsin (G yeşil, B gri, M kırmızı).
+3. **Oyuncu silme:**
+   - Kaydırarak silerken, oyuncunun maç kaydı varsa önce şu onay sorulsun: "Ahmet'in 9 maçlık istatistikleri de silinecek. Emin misin?"
+   - Silindikten sonra mevcut **Geri Al** SnackBar'ı çalışmaya devam etsin. Geri alınırsa istatistikler aynen geri gelir, çünkü toplamlar oyuncu ID'si üzerinden hesaplanıyor.
+   - SnackBar geri alınmadan kapanırsa, o oyuncunun `PlayerMatchStat` kayıtları tüm maçlardan kaldırılsın. Maç skorları değişmez.
+4. **Oyuncu düzenleme** (isim değişikliği) istatistikleri etkilemez, çünkü bağlantı ID üzerinden kuruluyor.
+
+### 8.6 - Bitiş
+1. Tüm ekranları koyu temada kontrol et.
+2. README'ye maç kaydı ve istatistik özelliklerini ekle.
+3. Release APK'yı yeniden üret ve commit at.
+
+**Bitti sayılır:**
+- Maç kaydedilebiliyor, düzenlenebiliyor ve silinebiliyor.
+- Kariyer istatistikleri doğru toplanıyor.
+- Uygulama kapatılıp açılınca her şey duruyor.
+- Oyuncu silinince istatistikleri de gidiyor, geri al çalışıyor.
+- `flutter analyze` ve `flutter test` temiz geçiyor.
+
+---
+
 ## Ekstra (yalnızca kullanıcı isterse, zaman kalırsa)
 
 Bu bölümü kullanıcı açıkça istemedikçe **yapma**.
 
-- **E1 - Maç skoru ve geçmiş:** Takımlar ekranında "Maçı Kaydet" butonu olur, iki takımın skoru girilir. Üçüncü bir **Geçmiş** sekmesi eklenir: tarih, skor ve kadrolar listelenir. Veriler `shared_preferences`'ta `matches` anahtarıyla saklanır.
-- **E2 - Gol kralı:** Maç kaydederken golcüler seçilir. Geçmiş sekmesinde oyuncu başına gol sıralaması görünür.
+- **E1 - İstatistik destekli dengeleme:** Takım kurarken yıldız puanına ek olarak oyuncunun maç başı gol ve asist ortalaması da hafif bir ağırlıkla hesaba katılır.
+- **E2 - Maçın oyuncusu:** Maç kaydederken bir "maçın oyuncusu" seçilir, istatistiklerde sayısı gösterilir.
 - **E3 - Takım sayısı:** 2 yerine 3 veya 4 takım seçeneği. Algoritma, "puan toplamı en düşük ve dolu olmayan takıma ekle" mantığıyla genelleştirilir.
 - **E4 - Oyuncu fotoğrafı:** `image_picker` ile avatar eklenir.
 
