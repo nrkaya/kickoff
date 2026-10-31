@@ -10,9 +10,15 @@ Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma böl
 - Maç günü gelen oyuncuları seçme, **Tümünü Seç / Seçimi Temizle**
 - Seçili kaleci sayısı 2'den azsa uyarı
 - Tek dokunuşla iki dengeli takım: Kırmızı Takım ve Mavi Takım
-- Takım toplamları ve puan farkı göstergesi (fark 0 ise "Tam denk!")
-- **Yeniden Karıştır** ile denge bozulmadan farklı kadro
-- **Paylaş** ile kadroyu WhatsApp grubuna gönderme (puanlar paylaşılmaz)
+- **Saha görünümü:** üç sekmeli kadro ekranı
+  - **Maç:** iki takım tam sahada karşılıklı; üstte takım toplamları ve dizilişleri gösteren skor tabelası
+  - **Kırmızı / Mavi:** takımın yarı sahası yakından
+- Oyuncu sayısına göre hazır dizilişler (ör. 2-3-1, 3-2-1); diziliş değişince oyuncular animasyonla yerine kayar
+- Oyuncuları sahada sürükleyip bırakma; bir oyuncu diğerinin üstüne bırakılınca ikisi yer değiştirir, **Dizilişe Sıfırla** ile geri alınır
+- Forma numarası düzenleme; rozetlerde numara ya da baş harf (Türkçe büyük harf kurallarıyla: "ismail" → "İ")
+- Takımda kaleci yoksa puanı en düşük oyuncu kaleye geçer
+- **Yeniden Karıştır** ile denge bozulmadan farklı kadro (önce onay sorar)
+- **Paylaş** ile kadroyu WhatsApp grubuna **görsel** ya da **metin** olarak gönderme (puanlar ve yıldızlar paylaşılmaz)
 - Açık ve koyu tema desteği
 
 ## Dengeleme algoritması
@@ -30,8 +36,11 @@ Puan tabanlı açgözlü (greedy) bir algoritma kullanılır:
 - [Flutter](https://flutter.dev) (stable) ve Dart 3, Material 3
 - State yönetimi: `setState`
 - [`shared_preferences`](https://pub.dev/packages/shared_preferences): oyuncu listesini JSON olarak saklamak için
-- [`share_plus`](https://pub.dev/packages/share_plus): kadroyu paylaşmak için
-- `flutter_test`: birim testleri
+- [`share_plus`](https://pub.dev/packages/share_plus): kadroyu metin ya da görsel olarak paylaşmak için
+- [`path_provider`](https://pub.dev/packages/path_provider): paylaşılacak görseli geçici klasöre kaydetmek için
+- Saha çizimi `CustomPainter` ile, paket kullanılmadan yapılır
+- `flutter_test`: birim testleri (dengeleme algoritması, dizilişler, baş harfler, paylaşım metni, oyuncu modeli)
+- [`flutter_launcher_icons`](https://pub.dev/packages/flutter_launcher_icons) (geliştirme bağımlılığı): uygulama ikonunu üretmek için
 
 ## Kurulum ve çalıştırma
 
