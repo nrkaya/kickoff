@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../models/match.dart';
 import '../models/player.dart';
+import '../services/match_storage.dart';
 import '../services/player_storage.dart';
 import '../services/team_balancer.dart';
 import '../theme/app_colors.dart';
@@ -26,6 +28,10 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
   List<Player> _players = [];
   final Set<String> _selectedIds = {};
   bool _isLoading = true;
+  String _query = '';
+
+  /// En son kaydedilen maç; "Son maçın kadrosu" için. Hiç maç yoksa null.
+  Match? _lastMatch;
 
   /// "Takımları Kur"a basıldı, takımlar kuruluyor.
   bool _isBalancing = false;
@@ -40,10 +46,33 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
 
   Future<void> _loadPlayers() async {
     final players = await PlayerStorage.loadPlayers();
+    final matches = await MatchStorage.loadMatches();
     if (!mounted) return;
     setState(() {
       _players = players..sort((a, b) => turkishCompare(a.name, b.name));
+      // Maçlar yeniden eskiye sıralı gelir.
+      _lastMatch = matches.firstOrNull;
       _isLoading = false;
+    });
+  }
+
+  /// Arama metnine uyan oyuncular (büyük/küçük harf ve Türkçe harf farkı
+  /// gözetmeden).
+  List<Player> get _visiblePlayers {
+    final query = turkishLowerCase(_query.trim());
+    if (query.isEmpty) return _players;
+    return _players
+        .where((p) => turkishLowerCase(p.name).contains(query))
+        .toList();
+  }
+
+  /// Son maçta oynayıp hâlâ kayıtlı olan oyuncuları seçer.
+  void _selectLastLineup() {
+    final playedIds = {for (final stat in _lastMatch!.stats) stat.playerId};
+    setState(() {
+      _selectedIds
+        ..clear()
+        ..addAll(_players.map((p) => p.id).where(playedIds.contains));
     });
   }
 
@@ -137,9 +166,21 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
     final selectedGoalkeepers = _selectedPlayers
         .where((p) => p.isGoalkeeper)
         .length;
+    final visible = _visiblePlayers;
 
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: TextField(
+            decoration: const InputDecoration(
+              hintText: 'Oyuncu ara',
+              prefixIcon: Icon(Icons.search_rounded),
+            ),
+            textInputAction: TextInputAction.search,
+            onChanged: (value) => setState(() => _query = value),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
           child: Row(
@@ -152,6 +193,18 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
             ],
           ),
         ),
+        if (_lastMatch != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ActionChip(
+                avatar: const Icon(Icons.history_rounded),
+                label: const Text('Son maçın kadrosu'),
+                onPressed: _selectLastLineup,
+              ),
+            ),
+          ),
         if (selectedGoalkeepers < 2)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -169,20 +222,26 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
             ),
           ),
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              mainAxisExtent: 128,
-            ),
-            itemCount: _players.length,
-            itemBuilder: (context, index) => StaggeredEntry(
-              index: index,
-              child: _buildPlayerCard(_players[index]),
-            ),
-          ),
+          child: visible.isEmpty
+              ? EmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: 'Sonuç yok',
+                  message: '"${_query.trim()}" ile eşleşen oyuncu yok.',
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    mainAxisExtent: 128,
+                  ),
+                  itemCount: visible.length,
+                  itemBuilder: (context, index) => StaggeredEntry(
+                    index: index,
+                    child: _buildPlayerCard(visible[index]),
+                  ),
+                ),
         ),
       ],
     );
