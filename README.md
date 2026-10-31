@@ -1,4 +1,4 @@
-# Denk
+# KickOff
 
 Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma bölen bir Android uygulaması.
 

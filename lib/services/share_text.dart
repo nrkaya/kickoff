@@ -12,7 +12,7 @@ String buildShareText(TeamResult r) {
   _writeTeam(buffer, '🔵 Mavi Takım', r.teamB, r.totalB);
   buffer
     ..writeln()
-    ..write('Denk ile oluşturuldu');
+    ..write('KickOff ile oluşturuldu');
   return buffer.toString();
 }
 

@@ -8,16 +8,16 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Tarihler Türkçe yazılsın ("31 Eki 2026, Cumartesi").
   await initializeDateFormatting('tr_TR');
-  runApp(const DenkApp());
+  runApp(const KickOffApp());
 }
 
-class DenkApp extends StatelessWidget {
-  const DenkApp({super.key});
+class KickOffApp extends StatelessWidget {
+  const KickOffApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Denk',
+      title: 'KickOff',
       debugShowCheckedModeBanner: false,
       // Tarih seçici gibi hazır bileşenler de Türkçe görünsün.
       locale: const Locale('tr', 'TR'),

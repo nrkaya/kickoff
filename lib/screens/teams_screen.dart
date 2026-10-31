@@ -169,7 +169,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
     if (png == null) return;
 
     final directory = await getTemporaryDirectory();
-    final file = File('${directory.path}/denk_kadro.png');
+    final file = File('${directory.path}/kickoff_kadro.png');
     await file.writeAsBytes(png.buffer.asUint8List());
 
     await SharePlus.instance.share(

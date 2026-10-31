@@ -42,7 +42,7 @@ void main() {
       '- Emre\n'
       '- Şükrü\n'
       '\n'
-      'Denk ile oluşturuldu',
+      'KickOff ile oluşturuldu',
     );
   });
 }
