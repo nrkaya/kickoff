@@ -19,7 +19,18 @@ Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma böl
 - Takımda kaleci yoksa puanı en düşük oyuncu kaleye geçer
 - **Yeniden Karıştır** ile denge bozulmadan farklı kadro (önce onay sorar)
 - **Paylaş** ile kadroyu WhatsApp grubuna **görsel** ya da **metin** olarak gönderme (puanlar ve yıldızlar paylaşılmaz)
-- Açık ve koyu tema desteği
+- **Maç kaydı:** maç sonunda **Maçı Kaydet** ile oyuncu başına gol ve asist, kaleci için kurtarış ve yenen gol, takım başına kendi kalesine gol girilir
+  - Skor ve kalecinin yenen golü otomatik hesaplanır
+  - Asist toplamı gol toplamını geçemez
+  - Kayıtlı maçlar sonradan düzenlenebilir ve silinebilir
+- **İstatistik sekmesi:**
+  - Gol, asist, gol+asist, maç ya da galibiyete göre sıralama tablosu; ilk üçe madalya
+  - Kaleciler tablosu: kurtarış, yenen gol, gol yemeden biten maç, maç başına yenen gol
+  - Tarihli maç geçmişi ve maç detayı
+- **Oyuncu kartı:** oyuncuya uzun basınca kariyer istatistikleri ve son 5 maçın sonucu (G / B / M)
+- İstatistikler ayrıca saklanmaz, kayıtlı maçlardan her seferinde hesaplanır; maç düzenlenince ya da silinince toplamlar kendiliğinden düzelir
+- Oyuncu silinirse istatistikleri de silinir (önce onay sorulur, **Geri Al** ile geri gelir)
+- Açık ve koyu tema desteği, tüm metinler Türkçe
 
 ## Dengeleme algoritması
 
@@ -35,11 +46,13 @@ Puan tabanlı açgözlü (greedy) bir algoritma kullanılır:
 
 - [Flutter](https://flutter.dev) (stable) ve Dart 3, Material 3
 - State yönetimi: `setState`
-- [`shared_preferences`](https://pub.dev/packages/shared_preferences): oyuncu listesini JSON olarak saklamak için
+- [`shared_preferences`](https://pub.dev/packages/shared_preferences): oyuncu listesini ve maç kayıtlarını JSON olarak saklamak için
+- [`intl`](https://pub.dev/packages/intl): Türkçe tarih ve sayı biçimi ("31 Eki 2026, Cumartesi", "1,5")
+- `flutter_localizations` (Flutter SDK): tarih seçici gibi hazır bileşenlerin Türkçe görünmesi için
 - [`share_plus`](https://pub.dev/packages/share_plus): kadroyu metin ya da görsel olarak paylaşmak için
 - [`path_provider`](https://pub.dev/packages/path_provider): paylaşılacak görseli geçici klasöre kaydetmek için
 - Saha çizimi `CustomPainter` ile, paket kullanılmadan yapılır
-- `flutter_test`: birim testleri (dengeleme algoritması, dizilişler, baş harfler, paylaşım metni, oyuncu modeli)
+- `flutter_test`: birim testleri (dengeleme algoritması, dizilişler, baş harfler, paylaşım metni, oyuncu ve maç modeli, istatistik hesaplama)
 - [`flutter_launcher_icons`](https://pub.dev/packages/flutter_launcher_icons) (geliştirme bağımlılığı): uygulama ikonunu üretmek için
 
 ## Kurulum ve çalıştırma

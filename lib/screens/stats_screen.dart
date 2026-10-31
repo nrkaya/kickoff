@@ -208,7 +208,10 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Widget _buildRankingTile(PlayerCareer career, {int? rank}) {
-    final medal = rank != null && rank <= 3 ? _medalColors[rank - 1] : null;
+    // İlk üçe madalya; ölçütte 0'da kalana (ör. hiç gol atmamış) verilmez.
+    final medal = rank != null && rank <= 3 && _ranking.valueOf(career) > 0
+        ? _medalColors[rank - 1]
+        : null;
     final colorScheme = Theme.of(context).colorScheme;
 
     return ListTile(
