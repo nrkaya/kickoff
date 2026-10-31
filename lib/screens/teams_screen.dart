@@ -17,9 +17,8 @@ import '../utils/initials.dart';
 import '../widgets/pitch_painter.dart';
 import '../widgets/player_token.dart';
 import '../widgets/star_rating.dart';
-
-const _redColor = Color(0xFFD32F2F); // Colors.red.shade700
-const _blueColor = Color(0xFF1976D2); // Colors.blue.shade700
+import '../widgets/team_colors.dart';
+import 'match_record_screen.dart';
 
 /// Rozet çapı: tam sahada küçük, yarı sahada büyük.
 const _fullTokenSize = 38.0;
@@ -178,6 +177,23 @@ class _TeamsScreenState extends State<TeamsScreen> {
     );
   }
 
+  void _recordMatch() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MatchRecordScreen.newMatch(
+          redPlayers: _redSquad.players,
+          bluePlayers: _blueSquad.players,
+          // Kalecisi olmayan takımda kaleye konan oyuncu.
+          redGoalkeeper: _redSquad.lineup.goalkeeper,
+          blueGoalkeeper: _blueSquad.lineup.goalkeeper,
+          redFormation: _redSquad.formation.name,
+          blueFormation: _blueSquad.formation.name,
+        ),
+      ),
+    );
+  }
+
   Future<void> _editJerseyNumber(TeamSquad squad, Player player) async {
     final number = await showModalBottomSheet<int>(
       context: context,
@@ -219,33 +235,47 @@ class _TeamsScreenState extends State<TeamsScreen> {
           physics: const NeverScrollableScrollPhysics(),
           children: [
             _buildMatchTab(),
-            _buildTeamTab(_redSquad, _redColor),
-            _buildTeamTab(_blueSquad, _blueColor),
+            _buildTeamTab(_redSquad, redTeamColor),
+            _buildTeamTab(_blueSquad, blueTeamColor),
           ],
         ),
         bottomNavigationBar: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _reshuffle,
-                    icon: const Icon(Icons.shuffle),
-                    label: const Text('Yeniden Karıştır'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  // Builder: sekme denetleyicisine (DefaultTabController)
-                  // buradan ulaşılır.
-                  child: Builder(
-                    builder: (context) => FilledButton.icon(
-                      onPressed: () =>
-                          _showShareMenu(DefaultTabController.of(context)),
-                      icon: const Icon(Icons.share),
-                      label: const Text('Paylaş'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _reshuffle,
+                        icon: const Icon(Icons.shuffle),
+                        label: const Text('Yeniden Karıştır'),
+                      ),
                     ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      // Builder: sekme denetleyicisine (DefaultTabController)
+                      // buradan ulaşılır.
+                      child: Builder(
+                        builder: (context) => FilledButton.tonalIcon(
+                          onPressed: () =>
+                              _showShareMenu(DefaultTabController.of(context)),
+                          icon: const Icon(Icons.share),
+                          label: const Text('Paylaş'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _recordMatch,
+                    icon: const Icon(Icons.scoreboard),
+                    label: const Text('Maçı Kaydet'),
                   ),
                 ),
               ],
@@ -289,7 +319,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
                             _Placement(
                               _redSquad,
                               player,
-                              _redColor,
+                              redTeamColor,
                               _toBottomHalf(
                                 _redSquad.playerPositions[player.id]!,
                               ),
@@ -298,7 +328,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
                             _Placement(
                               _blueSquad,
                               player,
-                              _blueColor,
+                              blueTeamColor,
                               _toTopHalf(
                                 _blueSquad.playerPositions[player.id]!,
                               ),
