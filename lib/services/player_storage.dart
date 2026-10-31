@@ -23,8 +23,8 @@ class PlayerStorage {
   }
 
   static Future<void> savePlayers(List<Player> players) async {
-    final prefs = await SharedPreferences.getInstance();
     final raw = jsonEncode(players.map((player) => player.toJson()).toList());
+    final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, raw);
   }
 }

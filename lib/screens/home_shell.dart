@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'players_screen.dart';
+
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -10,16 +12,15 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
 
-  static const List<String> _titles = ['Oyuncular', 'Maç Kur'];
-
   @override
   Widget build(BuildContext context) {
-    final title = _titles[_selectedIndex];
-
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Text(title, style: Theme.of(context).textTheme.headlineMedium),
+      // Her sekmenin kendi ScaffoldMessenger'ı var. Böylece SnackBar
+      // sekmenin kendi ekranında (+ butonunun altında) çıkar ve
+      // sekme değişince kapanır.
+      body: ScaffoldMessenger(
+        key: ValueKey(_selectedIndex),
+        child: _buildTab(),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
@@ -38,6 +39,22 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Maç Kur',
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTab() {
+    if (_selectedIndex == 0) {
+      return const PlayersScreen();
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Maç Kur')),
+      body: Center(
+        child: Text(
+          'Maç Kur',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
       ),
     );
   }
