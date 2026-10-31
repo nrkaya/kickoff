@@ -9,32 +9,36 @@ Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma böl
   - Yeni oyuncuya boştaki en küçük numara önerilir (kaleciye 1); aynı numarayı kullanan oyuncu varsa uyarı çıkar
   - Aynı takımda iki oyuncunun numarası çakışırsa biri o maç için geçici numara alır, rozetinde küçük bir nokta görünür
   - Eski kayıtlardaki numarasız oyunculara ilk açılışta otomatik numara verilir
-- Oyuncu listesinde isimle arama
+- Oyuncu listesinde ve Maç Kur'da isimle arama; listeler Türk alfabesine göre sıralı ("Cem, Çağrı, Deniz"), aramada ve aynı isim kontrolünde büyük/küçük harf ve Türkçe harf farkı gözetilmez ("IŞIK" = "ışık")
 - Oyuncu ekleme, düzenleme, sola kaydırarak silme ve **Geri Al**
 - Liste telefonda kalıcı olarak saklanır, uygulama kapanınca kaybolmaz
-- Maç günü gelen oyuncuları seçme, **Tümünü Seç / Seçimi Temizle**
+- Maç günü gelen oyuncuları seçme, **Tümünü Seç / Seçimi Temizle**; **Son maçın kadrosu** ile son kaydedilen maçta oynayanlar tek dokunuşla seçilir
 - Seçili kaleci sayısı 2'den azsa uyarı
 - Tek dokunuşla iki dengeli takım: Kırmızı Takım ve Mavi Takım
 - **Saha görünümü:** üç sekmeli kadro ekranı
-  - **Maç:** iki takım tam sahada karşılıklı; üstte takım toplamları ve dizilişleri gösteren skor tabelası
+  - **Maç:** iki takım tam sahada karşılıklı; üstte takım toplamlarını, puan farkını ve dizilişleri gösteren skor tabelası
+  - **Takas:** Maç sekmesinde bir oyuncuya dokunup **Takas et** ile diğer takımdan biriyle yer değiştirilir; oyuncular birbirinin saha konumuna kayar, puanlar ve fark animasyonla güncellenir
   - **Kırmızı / Mavi:** takımın yarı sahası yakından
 - Oyuncu sayısına göre hazır dizilişler (ör. 2-3-1, 3-2-1); diziliş değişince oyuncular animasyonla yerine kayar
 - Oyuncuları sahada sürükleyip bırakma; bir oyuncu diğerinin üstüne bırakılınca ikisi yer değiştirir, **Dizilişe Sıfırla** ile geri alınır
 - Maç için forma numarası düzenleme; rozetlerde numara ya da baş harf (Türkçe büyük harf kurallarıyla: "ismail" → "İ")
-- Takımda kaleci yoksa puanı en düşük oyuncu kaleye geçer
+- Takımda kaleci yoksa puanı en düşük oyuncu kaleye geçer; rozete dokunup **Bu maçta kaleci yap** ile kaleci değiştirilebilir. Kaleci rozeti sürüklenip başka bir oyuncuyla yer değiştirirse kalecilik de geçer
 - **Yeniden Karıştır** ile denge bozulmadan farklı kadro (önce onay sorar)
 - **Paylaş** ile kadroyu WhatsApp grubuna **görsel** ya da **metin** olarak gönderme (puanlar ve yıldızlar paylaşılmaz)
 - **Maç kaydı:** maç sonunda **Maçı Kaydet** ile oyuncu başına gol ve asist, kaleci için kurtarış ve yenen gol, takım başına kendi kalesine gol girilir
   - Skor ve kalecinin yenen golü otomatik hesaplanır
   - Asist toplamı gol toplamını geçemez
   - Kayıtlı maçlar sonradan düzenlenebilir ve silinebilir
+  - Aynı kadro iki kez kaydedilmez: kayıttan sonra buton **Maçı Düzenle** olur (yeniden karıştırınca sıfırlanır)
 - **İstatistik sekmesi:**
   - Gol, asist, gol+asist, maç ya da galibiyete göre sıralama tablosu; ilk üç kürsüde
   - Kaleciler tablosu: kurtarış, yenen gol, gol yemeden biten maç, maç başına yenen gol
   - Tarihli maç geçmişi ve maç detayı
+  - Kürsüdeki ya da listedeki oyuncuya dokununca oyuncu kartı büyüyerek açılır
+  - **Yedekleme:** sağ üstteki menüden tüm oyuncular ve maçlar tek bir JSON dosyası (`kickoff_yedek_2026-10-31.json`) olarak paylaşılır; **Yedekten Geri Yükle** ile seçilen dosya doğrulanıp onaydan sonra mevcut verilerin yerine yüklenir
 - **Oyuncu kartı:** oyuncuya uzun basınca kariyer istatistikleri ve son 5 maçın sonucu (G / B / M)
 - İstatistikler ayrıca saklanmaz, kayıtlı maçlardan her seferinde hesaplanır; maç düzenlenince ya da silinince toplamlar kendiliğinden düzelir
-- Oyuncu silinirse istatistikleri de silinir (önce onay sorulur, **Geri Al** ile geri gelir)
+- Oyuncu silinince listeden ve istatistik tablolarından kalkar; maç geçmişinde maç anındaki ismiyle, soluk ve "(silindi)" etiketiyle görünmeye devam eder, maç düzenlenirken sayaçları kilitlidir
 - Açık ve koyu tema telefonun ayarına göre seçilir, tüm metinler Türkçe
 
 ## Tasarım
@@ -70,12 +74,13 @@ Puan tabanlı açgözlü (greedy) bir algoritma kullanılır:
 - [`intl`](https://pub.dev/packages/intl): Türkçe tarih ve sayı biçimi ("31 Eki 2026, Cumartesi", "1,5")
 - `flutter_localizations` (Flutter SDK): tarih seçici gibi hazır bileşenlerin Türkçe görünmesi için
 - [`share_plus`](https://pub.dev/packages/share_plus): kadroyu metin ya da görsel olarak paylaşmak için
-- [`path_provider`](https://pub.dev/packages/path_provider): paylaşılacak görseli geçici klasöre kaydetmek için
+- [`path_provider`](https://pub.dev/packages/path_provider): paylaşılacak görseli ve yedek dosyasını geçici klasöre kaydetmek için
+- [`file_picker`](https://pub.dev/packages/file_picker): yedekten geri yüklerken dosya seçmek için
 - Yazı tipleri (Barlow Condensed ve Inter) uygulamaya gömülüdür (`assets/fonts/`, SIL Open Font License). Uygulama internet izni istemez
 - [`flutter_animate`](https://pub.dev/packages/flutter_animate): listelerin sırayla belirmesi gibi kısa animasyonlar için
 - [`animations`](https://pub.dev/packages/animations): sayfa ve sekme geçişleri, oyuncu kartının büyüyerek açılması için
 - Saha çizimi `CustomPainter` ile, paket kullanılmadan yapılır
-- `flutter_test`: birim testleri (dengeleme algoritması, dizilişler, forma numaraları, baş harfler, paylaşım metni, oyuncu ve maç modeli, istatistik hesaplama)
+- `flutter_test`: birim testleri (dengeleme algoritması, dizilişler, kaleci değiştirme ve takas, forma numaraları, Türkçe sıralama, paylaşım metni, oyuncu ve maç modeli, eşzamanlı kayıt, istatistik hesaplama, yedekleme) ve widget testleri (maç kaydı, oyuncu formu, Takımlar, Maç Kur ve İstatistik ekranları)
 - [`flutter_launcher_icons`](https://pub.dev/packages/flutter_launcher_icons) (geliştirme bağımlılığı): uygulama ikonunu üretmek için
 
 ## Kurulum ve çalıştırma
