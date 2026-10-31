@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'match_setup_screen.dart';
 import 'players_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -43,19 +44,12 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  // Sekme her değiştiğinde ekran yeniden oluşturulur ve listeyi
+  // güncel olarak yükler.
   Widget _buildTab() {
     if (_selectedIndex == 0) {
       return const PlayersScreen();
     }
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Maç Kur')),
-      body: Center(
-        child: Text(
-          'Maç Kur',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-      ),
-    );
+    return const MatchSetupScreen();
   }
 }
