@@ -5,7 +5,9 @@ import '../models/player.dart';
 import '../models/team_result.dart';
 import '../services/share_text.dart';
 import '../services/team_balancer.dart';
+import '../utils/initials.dart';
 import '../widgets/pitch_painter.dart';
+import '../widgets/player_token.dart';
 import '../widgets/star_rating.dart';
 
 class TeamsScreen extends StatefulWidget {
@@ -49,18 +51,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
           children: [
             _buildBalanceIndicator(),
             const SizedBox(height: 16),
-            // GEÇİCİ (Aşama 6B.1): saha çizimini telefonda kontrol etmek için.
-            // 6B.5'te bu ekran sekmeli yapıya geçince kaldırılacak.
-            const AspectRatio(
-              aspectRatio: PitchPainter.fullAspectRatio,
-              child: CustomPaint(painter: PitchPainter()),
-            ),
-            const SizedBox(height: 16),
-            const AspectRatio(
-              aspectRatio: PitchPainter.halfAspectRatio,
-              child: CustomPaint(painter: PitchPainter(halfOnly: true)),
-            ),
-            const SizedBox(height: 16),
+            ..._buildTemporaryPreview(),
             _buildTeams(),
           ],
         ),
@@ -90,6 +81,66 @@ class _TeamsScreenState extends State<TeamsScreen> {
         ),
       ),
     );
+  }
+
+  // GEÇİCİ (Aşama 6B.1–6B.2): saha çizimini ve rozetleri telefonda kontrol
+  // etmek için. 6B.5'te bu ekran sekmeli yapıya geçince kaldırılacak.
+  List<Widget> _buildTemporaryPreview() {
+    final red = Colors.red.shade700;
+    final blue = Colors.blue.shade700;
+
+    Widget pitchWithTokens(bool half, List<Widget> tokens) {
+      return Stack(
+        children: [
+          AspectRatio(
+            aspectRatio: half
+                ? PitchPainter.halfAspectRatio
+                : PitchPainter.fullAspectRatio,
+            child: CustomPaint(painter: PitchPainter(halfOnly: half)),
+          ),
+          Positioned.fill(
+            child: Center(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                runSpacing: 8,
+                children: tokens,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return [
+      pitchWithTokens(false, [
+        for (var i = 0; i < _result.teamA.length; i++)
+          PlayerToken(
+            label: '${i + 1}',
+            name: _result.teamA[i].name,
+            teamColor: red,
+            isGoalkeeper: _result.teamA[i].isGoalkeeper,
+          ),
+        for (final player in _result.teamB)
+          PlayerToken(
+            label: initials(player.name),
+            name: player.name,
+            teamColor: blue,
+            isGoalkeeper: player.isGoalkeeper,
+          ),
+      ]),
+      const SizedBox(height: 16),
+      pitchWithTokens(true, [
+        for (final player in _result.teamA)
+          PlayerToken(
+            label: initials(player.name),
+            name: player.name,
+            teamColor: red,
+            isGoalkeeper: player.isGoalkeeper,
+            size: 52,
+          ),
+      ]),
+      const SizedBox(height: 16),
+    ];
   }
 
   Widget _buildBalanceIndicator() {
