@@ -5,7 +5,7 @@ import '../services/match_storage.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/dates.dart';
-import '../utils/initials.dart';
+import '../utils/turkish.dart';
 import '../widgets/app_card.dart';
 import '../widgets/number_tag.dart';
 import '../widgets/player_avatar.dart';

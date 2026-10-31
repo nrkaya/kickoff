@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
-import '../utils/initials.dart';
+import '../utils/turkish.dart';
 
 /// Küçük, büyük harfli, harf aralıklı bölüm başlığı: "KALECİLER".
 class SectionHeader extends StatelessWidget {

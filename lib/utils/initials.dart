@@ -1,15 +1,4 @@
-/// Türkçe kurallarına göre büyük harfe çevirir.
-///
-/// Dart'ın `toUpperCase()` metodu "i" harfini "I" yapar, Türkçede ise
-/// "İ" olmalı. "ı" harfi de "I" olmalı. Bu iki harf önce elle çevrilir.
-String turkishUpperCase(String text) {
-  return text.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
-}
-
-/// Türkçe kurallarına göre küçük harfe çevirir: "I" → "ı", "İ" → "i".
-String turkishLowerCase(String text) {
-  return text.replaceAll('I', 'ı').replaceAll('İ', 'i').toLowerCase();
-}
+import 'turkish.dart';
 
 /// İsmin baş harflerini döndürür.
 ///

@@ -5,6 +5,7 @@ import '../services/player_storage.dart';
 import '../services/team_balancer.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
+import '../utils/turkish.dart';
 import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/number_tag.dart';
@@ -41,8 +42,7 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
     final players = await PlayerStorage.loadPlayers();
     if (!mounted) return;
     setState(() {
-      _players = players
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      _players = players..sort((a, b) => turkishCompare(a.name, b.name));
       _isLoading = false;
     });
   }

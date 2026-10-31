@@ -15,7 +15,6 @@ void main() {
   test('Türkçe büyük harf: i → İ, ı → I', () {
     expect(initials('ismail yılmaz'), 'İY');
     expect(initials('ılgaz'), 'IL');
-    expect(turkishUpperCase('çiğdem ışık'), 'ÇİĞDEM IŞIK');
   });
 
   test('fazla boşluklar ve boş isim sorun çıkarmıyor', () {

@@ -10,7 +10,7 @@ import '../services/stats_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
-import '../utils/initials.dart';
+import '../utils/turkish.dart';
 import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/number_tag.dart';
@@ -157,8 +157,7 @@ class _StatsScreenState extends State<StatsScreen> {
   Widget _buildPlayersView() {
     final careers = allCareers(_players, _matches);
     int byName(PlayerCareer a, PlayerCareer b) =>
-        turkishLowerCase(_playerOf(a.playerId).name)
-            .compareTo(turkishLowerCase(_playerOf(b.playerId).name));
+        turkishCompare(_playerOf(a.playerId).name, _playerOf(b.playerId).name);
 
     // Maçı olanlar ölçüte göre, hiç oynamamışlar en sonda.
     final played = careers.where((c) => c.matches > 0).toList()

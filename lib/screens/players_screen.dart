@@ -8,7 +8,7 @@ import '../services/stats_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
-import '../utils/initials.dart';
+import '../utils/turkish.dart';
 import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/number_tag.dart';
@@ -64,9 +64,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
   }
 
   void _sortPlayers() {
-    _players.sort(
-      (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-    );
+    _players.sort((a, b) => turkishCompare(a.name, b.name));
   }
 
   /// Arama metnine uyan oyuncular (büyük/küçük harf ve Türkçe harf farkı

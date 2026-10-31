@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
-import '../utils/initials.dart';
+import '../utils/turkish.dart';
 import 'press_scale.dart';
 
 /// Ana buton: tam genişlik, 56 yükseklik, büyük harf yazı.

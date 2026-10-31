@@ -9,7 +9,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../utils/dates.dart';
-import '../utils/initials.dart';
+import '../utils/turkish.dart';
 import '../widgets/app_card.dart';
 import '../widgets/counter.dart';
 import '../widgets/number_tag.dart';

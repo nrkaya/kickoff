@@ -5,6 +5,7 @@ import '../models/player.dart';
 import '../services/player_numbers.dart';
 import '../theme/app_colors.dart';
 import '../utils/initials.dart';
+import '../utils/turkish.dart';
 import '../widgets/player_avatar.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_header.dart';
@@ -100,9 +101,7 @@ class _PlayerFormSheetState extends State<PlayerFormSheet> {
 
     // Düzenlenen oyuncunun kendi ismi tekrar sayılmasın.
     final nameTaken = widget.existingPlayers.any(
-      (other) =>
-          other.id != widget.player?.id &&
-          other.name.toLowerCase() == name.toLowerCase(),
+      (other) => other.id != widget.player?.id && isSameName(other.name, name),
     );
     if (nameTaken) {
       setState(() => _errorText = 'Bu isimde oyuncu zaten var');

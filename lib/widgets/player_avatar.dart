@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/initials.dart';
+import '../utils/turkish.dart';
 
 /// Yuvarlak oyuncu avatarı: baş harfler ve isimden üretilen sabit renk.
 /// Kaleciyse sağ altında küçük bir 🧤 rozeti çıkar.
@@ -22,7 +23,7 @@ class PlayerAvatar extends StatelessWidget {
   /// çalıştırmalar arasında aynı kalmayabilir.)
   static int _stableHash(String text) {
     var hash = 0;
-    for (final unit in text.trim().toLowerCase().codeUnits) {
+    for (final unit in turkishLowerCase(text.trim()).codeUnits) {
       hash = (hash * 31 + unit) & 0x7fffffff;
     }
     return hash;
