@@ -280,12 +280,39 @@ class AppTheme {
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
           for (final platform in TargetPlatform.values)
-            platform: SharedAxisPageTransitionsBuilder(
-              transitionType: SharedAxisTransitionType.horizontal,
-              fillColor: c.background,
+            platform: _MotionAwareTransitions(
+              SharedAxisPageTransitionsBuilder(
+                transitionType: SharedAxisTransitionType.horizontal,
+                fillColor: c.background,
+              ),
             ),
         },
       ),
+    );
+  }
+}
+
+/// Telefonda animasyonlar kapatıldıysa sayfa geçişini atlar.
+class _MotionAwareTransitions extends PageTransitionsBuilder {
+  final PageTransitionsBuilder transitions;
+
+  const _MotionAwareTransitions(this.transitions);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    return transitions.buildTransitions(
+      route,
+      context,
+      animation,
+      secondaryAnimation,
+      child,
     );
   }
 }

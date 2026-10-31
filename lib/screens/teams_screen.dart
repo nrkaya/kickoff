@@ -602,7 +602,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
                 // Sürüklenen rozet parmağı gecikmeden izlesin.
                 duration: p.player.id == _draggingId
                     ? Duration.zero
-                    : const Duration(milliseconds: 300),
+                    : AppMotion.of(context, const Duration(milliseconds: 300)),
                 curve: Curves.easeInOut,
                 // Rozet genişliği çapın 2.4 katı; dairenin merkezi konuma
                 // gelsin.

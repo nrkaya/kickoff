@@ -10,6 +10,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/number_tag.dart';
 import '../widgets/player_avatar.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/staggered_entry.dart';
 import '../widgets/star_rating.dart';
 import 'teams_screen.dart';
 
@@ -177,7 +178,10 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
               mainAxisExtent: 128,
             ),
             itemCount: _players.length,
-            itemBuilder: (context, index) => _buildPlayerCard(_players[index]),
+            itemBuilder: (context, index) => StaggeredEntry(
+              index: index,
+              child: _buildPlayerCard(_players[index]),
+            ),
           ),
         ),
       ],

@@ -6,12 +6,14 @@ import '../services/match_storage.dart';
 import '../services/player_storage.dart';
 import '../services/stats_service.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../utils/initials.dart';
 import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/number_tag.dart';
 import '../widgets/player_avatar.dart';
+import '../widgets/staggered_entry.dart';
 import '../widgets/star_rating.dart';
 import 'player_card_sheet.dart';
 import 'player_form_sheet.dart';
@@ -250,31 +252,20 @@ class _PlayersScreenState extends State<PlayersScreen> {
                       const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final player = visible[index];
-                    return Dismissible(
-                      key: ValueKey(player.id),
-                      direction: DismissDirection.endToStart,
-                      background: _buildDeleteBackground(),
-                      confirmDismiss: (_) => _confirmDelete(player),
-                      onDismissed: (_) => _deletePlayer(player),
-                      child: _buildPlayerCard(player, careers[player.id]!),
+                    return StaggeredEntry(
+                      index: index,
+                      child: _SwipeToDelete(
+                        key: ValueKey(player.id),
+                        id: player.id,
+                        confirm: () => _confirmDelete(player),
+                        onDeleted: () => _deletePlayer(player),
+                        child: _buildPlayerCard(player, careers[player.id]!),
+                      ),
                     );
                   },
                 ),
         ),
       ],
-    );
-  }
-
-  Widget _buildDeleteBackground() {
-    final colors = context.appColors;
-    return Container(
-      alignment: Alignment.centerRight,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: BoxDecoration(
-        color: colors.red,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-      ),
-      child: Icon(Icons.delete_rounded, color: colors.onTeam),
     );
   }
 
@@ -336,6 +327,60 @@ class _PlayersScreenState extends State<PlayersScreen> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Sola kaydırınca silinen kart. Arkada kırmızı zeminde bir çöp kutusu
+/// görünür; kaydırma ilerledikçe büyür.
+class _SwipeToDelete extends StatefulWidget {
+  final String id;
+  final Future<bool> Function() confirm;
+  final VoidCallback onDeleted;
+  final Widget child;
+
+  const _SwipeToDelete({
+    super.key,
+    required this.id,
+    required this.confirm,
+    required this.onDeleted,
+    required this.child,
+  });
+
+  @override
+  State<_SwipeToDelete> createState() => _SwipeToDeleteState();
+}
+
+class _SwipeToDeleteState extends State<_SwipeToDelete> {
+  /// Kaydırmanın ilerlemesi, 0–1.
+  double _progress = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final iconScale = AppMotion.reduced(context)
+        ? 1.0
+        : 0.6 + (_progress * 1.6).clamp(0.0, 0.8);
+
+    return Dismissible(
+      key: ValueKey('sil-${widget.id}'),
+      direction: DismissDirection.endToStart,
+      onUpdate: (details) => setState(() => _progress = details.progress),
+      confirmDismiss: (_) => widget.confirm(),
+      onDismissed: (_) => widget.onDeleted(),
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        decoration: BoxDecoration(
+          color: colors.red,
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        ),
+        child: Transform.scale(
+          scale: iconScale,
+          child: Icon(Icons.delete_rounded, color: colors.onTeam, size: 28),
+        ),
+      ),
+      child: widget.child,
     );
   }
 }

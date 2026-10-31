@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -7,14 +8,18 @@ import '../services/match_storage.dart';
 import '../services/player_storage.dart';
 import '../services/stats_service.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../utils/initials.dart';
 import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/number_tag.dart';
 import '../widgets/player_avatar.dart';
+import '../widgets/press_scale.dart';
 import '../widgets/section_header.dart';
+import '../widgets/staggered_entry.dart';
 import 'match_detail_screen.dart';
+import 'player_card_sheet.dart';
 
 enum _View { players, matches }
 
@@ -195,13 +200,20 @@ class _StatsScreenState extends State<StatsScreen> {
         if (podium.isNotEmpty) _buildPodium(podium),
         const SizedBox(height: 8),
         for (var i = 0; i < rest.length; i++)
-          _buildRankingRow(rest[i], rank: podium.length + i + 1),
-        for (final career in unplayed)
-          // Hiç maçı olmayanlar soluk.
-          Opacity(opacity: 0.45, child: _buildRankingRow(career)),
+          StaggeredEntry(
+            index: i,
+            child: _buildRankingRow(rest[i], rank: podium.length + i + 1),
+          ),
+        for (var i = 0; i < unplayed.length; i++)
+          StaggeredEntry(
+            index: rest.length + i,
+            // Hiç maçı olmayanlar soluk.
+            child: Opacity(opacity: 0.45, child: _buildRankingRow(unplayed[i])),
+          ),
         if (keepers.isNotEmpty) ...[
           const SectionHeader('Kaleciler'),
-          for (final career in keepers) _buildKeeperRow(career),
+          for (var i = 0; i < keepers.length; i++)
+            StaggeredEntry(index: i, child: _buildKeeperRow(keepers[i])),
         ],
       ],
     );
@@ -286,56 +298,50 @@ class _StatsScreenState extends State<StatsScreen> {
     final colors = context.appColors;
     final player = _playerOf(career.playerId);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 28,
-              child: Text(
-                rank == null ? '–' : '$rank',
-                style: AppTheme.condensed(
-                  fontSize: 20,
-                  color: colors.textMuted,
+    return _openablePlayerRow(
+      player,
+      Row(
+        children: [
+          SizedBox(
+            width: 28,
+            child: Text(
+              rank == null ? '–' : '$rank',
+              style: AppTheme.condensed(fontSize: 20, color: colors.textMuted),
+            ),
+          ),
+          PlayerAvatar(
+            name: player.name,
+            isGoalkeeper: player.isGoalkeeper,
+            size: 36,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                NameWithNumber(
+                  name: player.name,
+                  number: player.number,
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-              ),
+                Text(
+                  '${career.matches} maç · ${career.wins}G '
+                  '${career.draws}B ${career.losses}M',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textMuted),
+                ),
+              ],
             ),
-            PlayerAvatar(
-              name: player.name,
-              isGoalkeeper: player.isGoalkeeper,
-              size: 36,
+          ),
+          Text(
+            '${_ranking.valueOf(career)}',
+            style: AppTheme.condensed(
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              color: colors.textPrimary,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  NameWithNumber(
-                    name: player.name,
-                    number: player.number,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  Text(
-                    '${career.matches} maç · ${career.wins}G '
-                    '${career.draws}B ${career.losses}M',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.textMuted),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              '${_ranking.valueOf(career)}',
-              style: AppTheme.condensed(
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                color: colors.textPrimary,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -349,53 +355,80 @@ class _StatsScreenState extends State<StatsScreen> {
       'tr_TR',
     ).format(career.goalsConceded / career.gkMatches);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            PlayerAvatar(name: player.name, isGoalkeeper: true, size: 36),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  NameWithNumber(
-                    name: player.name,
-                    number: player.number,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  Text(
-                    '${career.gkMatches} maç · ${career.goalsConceded} yenen '
-                    'gol · ${career.cleanSheets} gol yemeden · maç başı '
-                    '$perMatch',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.textMuted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+    return _openablePlayerRow(
+      player,
+      Row(
+        children: [
+          PlayerAvatar(name: player.name, isGoalkeeper: true, size: 36),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${career.saves}',
-                  style: AppTheme.condensed(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: colors.gold,
-                  ),
+                NameWithNumber(
+                  name: player.name,
+                  number: player.number,
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
                 Text(
-                  'kurtarış',
-                  style: Theme.of(context).textTheme.labelSmall
+                  '${career.gkMatches} maç · ${career.goalsConceded} yenen '
+                  'gol · ${career.cleanSheets} gol yemeden · maç başı '
+                  '$perMatch',
+                  style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: colors.textMuted),
                 ),
               ],
             ),
-          ],
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${career.saves}',
+                style: AppTheme.condensed(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: colors.gold,
+                ),
+              ),
+              Text(
+                'kurtarış',
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: colors.textMuted),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Kart görünümlü satır. Dokununca oyuncu kartı büyüyerek tam ekrana
+  /// açılır.
+  Widget _openablePlayerRow(Player player, Widget content) {
+    final colors = context.appColors;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: PressScale(
+        child: OpenContainer(
+          transitionDuration: AppMotion.of(context, AppMotion.slow),
+          closedElevation: 0,
+          openElevation: 0,
+          closedColor: colors.surface,
+          middleColor: colors.surface,
+          openColor: colors.background,
+          closedShape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+            side: BorderSide(color: colors.outline),
+          ),
+          closedBuilder: (context, open) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: content,
+          ),
+          openBuilder: (context, close) =>
+              PlayerCardPage(player: player, matches: _matches),
         ),
       ),
     );
@@ -409,7 +442,8 @@ class _StatsScreenState extends State<StatsScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       itemCount: _matches.length,
       separatorBuilder: (context, index) => const SizedBox(height: 8),
-      itemBuilder: (context, index) => _buildMatchCard(_matches[index]),
+      itemBuilder: (context, index) =>
+          StaggeredEntry(index: index, child: _buildMatchCard(_matches[index])),
     );
   }
 
