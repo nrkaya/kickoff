@@ -36,6 +36,7 @@ Halı saha maçı öncesi oyuncuları **puanlarına göre iki dengeli takıma** 
 | Veri saklama | `shared_preferences` ile JSON olarak (oyuncu listesi) |
 | Paylaşma | `share_plus` (metin ve görsel), `path_provider` (Aşama 6B'de görsel için) |
 | Tarih formatı | `intl` (Aşama 8) |
+| Tasarım | `google_fonts` (Barlow Condensed + Inter), `flutter_animate`, `animations` (Aşama 9) |
 | Maç kayıtları | `shared_preferences`, `matches` anahtarı (Aşama 8) |
 | State | `setState` |
 | ID üretimi | `DateTime.now().microsecondsSinceEpoch.toString()` (ekstra paket gerekmez) |
@@ -486,6 +487,128 @@ Oynanan maçlar kaydedilir. Her oyuncunun istatistikleri tüm maçlar boyunca to
 - Kariyer istatistikleri doğru toplanıyor.
 - Uygulama kapatılıp açılınca her şey duruyor.
 - Oyuncu silinince istatistikleri de gidiyor, geri al çalışıyor.
+- `flutter analyze` ve `flutter test` temiz geçiyor.
+
+---
+
+## Aşama 9 - Modern tasarım yenilemesi ve forma numaraları
+
+Şu anki görünüm varsayılan Material bileşenleriyle yapıldığı için eski ve sıradan duruyor. Bu aşamada uygulama modern, sportif ve akıcı animasyonlu bir görünüme kavuşacak. Hedef his: güncel bir spor veya fantezi lig uygulaması gibi. Koyu tema ön planda olacak, açık tema da düzgün çalışacak.
+
+**Kurallar:**
+- Bu aşamada uygulamanın **işlevini değiştirme**, sadece görünümü ve animasyonları değiştir. Tek işlevsel ekleme 9.3'teki forma numarası.
+- Renkleri, yazı tiplerini ve köşe yuvarlaklıklarını **tek bir yerden** yönet. Ekran dosyalarına sabit renk kodu (`Color(0xFF...)`) yazma, temadan oku.
+- Alt adımları sırayla yap. Her alt adımdan sonra `flutter analyze` ve `flutter test` çalıştır, temizse ayrı commit at.
+
+### 9.1 - Tasarım sistemi (tema)
+1. Paketler: `flutter pub add google_fonts flutter_animate animations`
+2. `lib/theme/app_colors.dart` içinde renkleri `ThemeExtension` olarak tanımla:
+
+   | Token | Koyu tema | Açık tema | Kullanım |
+   |---|---|---|---|
+   | background | `#0D1310` | `#F3F6F4` | Ekran zemini |
+   | surface | `#161F1A` | `#FFFFFF` | Kartlar |
+   | surfaceHigh | `#1F2A24` | `#E9EFEB` | Kart içi alanlar, sayaçlar |
+   | outline | beyaz %7 | siyah %8 | İnce kart kenarlığı |
+   | accent | `#2EE59D` | `#12B76A` | Ana buton, seçili sekme, vurgular |
+   | onAccent | `#04130C` | `#FFFFFF` | Ana buton yazısı |
+   | textPrimary | `#F2F5F3` | `#0D1310` | Ana metin |
+   | textMuted | `#8A9A91` | `#5E6B64` | İkincil metin, `#10` numaraları |
+   | red | `#FF4D5A` | `#E5384A` | Kırmızı takım |
+   | blue | `#3D8BFF` | `#2563EB` | Mavi takım |
+   | gold | `#FFC83D` | `#E0A800` | Kaleci, 1. sıra |
+   | silver / bronze | `#C9D1D9` / `#D08B54` | aynı | 2. ve 3. sıra rozetleri |
+
+3. `lib/theme/app_theme.dart` içinde `ThemeData light()` ve `ThemeData dark()` tanımla:
+   - **Yazı tipleri:** Başlıklar, skorlar, sayılar ve buton yazıları için **Barlow Condensed** (kalın, 600–800). Gövde metinleri için **Inter**. Her ikisi de `google_fonts` ile yüklenecek. Sayılarda `FontFeature.tabularFigures()` kullan ki skorlar değişirken yazı titremesin.
+   - **Köşe yuvarlaklığı:** Kartlar 20, butonlar 16, chip ve rozetler tam yuvarlak.
+   - **Kartlar:** Gölge yok. `surface` zemin ve 1px `outline` kenarlık kullan.
+   - **Ana buton** (`FilledButton`): Yükseklik 56, tam genişlik, `accent` zemin, büyük harf ve Barlow Condensed yazı, hafif harf aralığı.
+   - **İkincil buton:** `surfaceHigh` zemin, `textPrimary` yazı.
+   - **NavigationBar:** `surface` zemin, seçili sekmede `accent` renkli ve hap şeklinde bir gösterge.
+   - **AppBar:** Zeminle aynı renkte olsun, gölgesiz. Başlık sola hizalı, büyük (28) ve Barlow Condensed ile yazılsın.
+   - **Giriş alanları:** Dolgulu (`filled`), `surfaceHigh` zemin, kenarlıksız, 14 köşe yuvarlaklığı. Odaklanınca `accent` renginde ince bir kenarlık çıksın.
+   - **SnackBar:** Yüzen (`floating`), 14 köşe yuvarlaklığı.
+   - **Sayfa geçişleri:** `animations` paketinin `SharedAxisPageTransitionsBuilder`'ı ile (yatay eksen) yapılsın.
+4. `main.dart`'ta varsayılan tema koyu olsun. Sistem temasını takip etmeye devam etsin, ama telefon açık temadaysa da uygulama düzgün görünsün.
+
+### 9.2 - Ortak bileşenler (`lib/widgets/`)
+1. `app_card.dart`: Standart kart. Temadaki renkleri, kenarlığı ve köşe yuvarlaklığını kullanır, iç boşluğu 16.
+2. `press_scale.dart`: Basıldığında içeriği 0.96'ya küçültüp bırakınca geri büyüten sarmalayıcı (120 ms). Tüm ana butonlarda ve kartlarda kullanılacak.
+3. `primary_button.dart`: Ana buton. `PressScale` içinde olur, isteğe bağlı ikon ve **yükleniyor** durumu alır (yazının yerine küçük bir dönen gösterge).
+4. `number_tag.dart`: Forma numarası etiketi. `#10` şeklinde yazar, Barlow Condensed ve `textMuted` renk kullanır. Boyutu yanındaki metne göre ayarlanabilir.
+5. `player_avatar.dart`: Yuvarlak avatar. İçinde baş harfler yazar. Zemin rengi isimden üretilen sabit bir renk tonu olsun (her oyuncunun hep aynı rengi olur, palet `accent`, `blue`, `gold`, `red` ve iki nötr tondan seçilir). Kaleciyse sağ altında küçük bir 🧤 rozeti çıkar.
+6. `empty_state.dart`: Büyük yuvarlak bir zemin içinde ikon, başlık, açıklama ve isteğe bağlı bir buton. Tüm boş liste ekranlarında bu kullanılacak.
+7. `section_header.dart`: Küçük, büyük harfli, `textMuted` renkli ve harf aralıklı bölüm başlığı. Örneğin "KALECİLER".
+8. Aşama 8'deki `counter.dart`'ı yenile: `surfaceHigh` zeminli hap şeklinde olsun. `−` ve `+` butonları yuvarlak olsun, sayı değişince `AnimatedSwitcher` ile yukarı veya aşağı kayarak değişsin. Her basışta `HapticFeedback.selectionClick()` çağrılsın.
+
+### 9.3 - Kalıcı forma numarası (`#10`)
+1. `Player` modeline `int number` alanı ekle (1–99).
+   - `fromJson`'da numara yoksa bu durum ele alınsın: Uygulama açılırken numarası olmayan oyunculara otomatik numara verilip kaydedilsin. Kalecilere boşsa 1 verilsin, diğerlerine 2'den başlayarak boş numaralar sırayla verilsin.
+2. Oyuncu formuna **Forma No** alanı ekle (sadece sayı girilebilir, 1–99). Yeni oyuncuda varsayılan değer, kullanılmayan en küçük numaradır. Başka bir oyuncu aynı numarayı kullanıyorsa uyarı göster: "#10 Ahmet'te var." Ama kaydetmeyi engelleme, halı sahada aynı numara olabilir.
+3. **Numara her yerde ismin yanında görünsün:** `Ahmet #10` şeklinde, numara `NumberTag` ile ve soluk renkte. Gösterilecek yerler:
+   - Oyuncular listesi
+   - Maç Kur listesi
+   - Takım detay sekmelerindeki oyuncu alt sayfası
+   - Maç kayıt ekranı
+   - İstatistik tabloları
+   - Maç detayı
+   - Oyuncu kartı
+   - Metin paylaşımı (`- Ahmet #10`)
+4. **Saha rozetleri (6B):** Numara modunda rozetin içinde oyuncunun kendi forma numarası yazar. Aynı takımda iki oyuncunun numarası çakışırsa ikincisine o maç için geçici olarak boş bir numara verilir ve rozetin köşesinde küçük bir nokta işareti çıkar. Maç içi numara düzenleme özelliği aynen kalır.
+5. Testler:
+   - Eski formatta (numarasız) kayıtlı oyuncuların otomatik numara aldığını test et.
+   - Aynı takımdaki numara çakışmasının çözüldüğünü test et.
+
+### 9.4 - Ekranların yenilenmesi
+1. **Oyuncular:**
+   - Büyük başlık "Oyuncular" ve yanında soluk renkle sayı.
+   - Altında bir arama alanı (isimle filtreleme).
+   - Liste satırları `AppCard` olsun, aralarında 8 piksel boşluk bıraksın. Solda `PlayerAvatar`, ortada `Ahmet #10`, altında yıldızlar ve Aşama 8'deki istatistik özeti, sağda kaleci etiketi.
+   - FAB, `accent` renkli ve geniş (`FloatingActionButton.extended`) olsun: "Oyuncu Ekle". Liste kaydırılınca sadece ikona küçülsün.
+2. **Oyuncu formu (alt sayfa):**
+   - Üstte tutamaç çizgisi olsun.
+   - Büyük bir `PlayerAvatar` önizlemesi isim yazıldıkça canlı güncellensin.
+   - Altında isim ve Forma No alanları yan yana dursun (isim geniş, numara dar).
+   - Yıldızlar büyük olsun. Seçilen yıldız kısa bir "pop" animasyonu yapsın (ölçek 1.0 → 1.3 → 1.0).
+   - Kaleci seçimi bir anahtar yerine iki seçenekli `SegmentedButton` olsun: "Saha Oyuncusu" ve "Kaleci".
+3. **Maç Kur:**
+   - Seçilebilir oyuncu kartları 2 sütunlu ızgara (grid) olsun. Seçili kartın kenarlığı `accent` renginde olsun, sağ üstünde bir onay işareti çıksın ve kart hafifçe büyüsün.
+   - Üstte "12 oyuncu · 6v6" bilgisi olsun. Tek sayıda oyuncu seçiliyse "7v6" yazsın.
+   - Alttaki sabit "Takımları Kur" butonu basıldığında yaklaşık 700 ms boyunca "Dengeleniyor…" yazsın ve dönen bir top ikonu göstersin. Ardından Takımlar ekranına geçilsin. Algoritma anlık çalışıyor, bu bekleme sadece görsel bir his yaratmak için.
+4. **Takımlar (saha):**
+   - Skor tabelası şeridi karta dönüşsün: Sol tarafta kırmızı, sağ tarafta mavi takım. Takım adı, diziliş ve toplam puan büyük yazılsın.
+   - Toplam puanlar ekran açıldığında ve yeniden karıştırıldığında 0'dan sayarak artsın (`TweenAnimationBuilder`, 600 ms).
+   - Rozetlerin gölgesi yumuşak olsun, tasarımın geri kalanıyla uyumlu.
+   - "Yeniden Karıştır" butonuna basılınca ikon 360° dönsün ve `HapticFeedback.mediumImpact()` çalışsın.
+5. **Maç kayıt ekranı:**
+   - Üstte büyük bir skor yazısı (64 punto, Barlow Condensed). Gol eklendiğinde skor rakamı kısa bir ölçek animasyonu yapsın.
+   - Kaleci satırları `gold` renginde ince bir kenarlıkla ayrılsın.
+6. **İstatistik:**
+   - Oyuncular görünümünde ilk 3 oyuncu **kürsü (podyum)** şeklinde gösterilsin: ortada 1. (en yüksek), solda 2., sağda 3. Rozet renkleri altın, gümüş ve bronz olsun.
+   - Geri kalanlar normal liste olarak devam etsin.
+   - Maçlar görünümünde her satır bir kart olsun: Solda tarih kutusu (gün büyük, ay küçük), ortada skor. Kazanan takımın rengi skorun yanında küçük bir şerit olarak görünsün.
+7. **Boş ekranlar:** Tamamı `EmptyState` bileşenini kullansın.
+
+### 9.5 - Animasyonlar
+1. **Liste girişleri:** Listeler ilk yüklendiğinde satırlar sırayla belirsin (`flutter_animate`: `fadeIn` ve 12 piksel `slideY`, satırlar arası 35 ms gecikme, en fazla ilk 12 satıra uygulansın).
+2. **Sekme geçişleri:** Alt menüde sekme değişince içerik `FadeThroughTransition` ile değişsin.
+3. **Oyuncu kartı:** İstatistik listesinden açılan oyuncu kartı `OpenContainer` ile (kart büyüyerek tam ekrana açılır şekilde) açılsın.
+4. **Silme:** Kaydırarak silmede arka planda kırmızı zemin üzerinde bir çöp kutusu ikonu görünsün. İkon, kaydırma ilerledikçe büyüsün.
+5. **Erişilebilirlik:** `MediaQuery.of(context).disableAnimations` açıksa (telefonda animasyonlar kapalıysa) tüm dekoratif animasyonlar atlansın.
+6. Animasyon süreleri 150–400 ms arasında kalsın. Uygulama hızlı hissettirmeli, yavaş değil.
+
+### 9.6 - Kontrol ve teslim
+1. Her ekranı **koyu ve açık temada**, ayrıca **küçük ekranda** kontrol et (emülatörde 360x640 boyutunda).
+2. Uzun isim (20 karakter) ve iki basamaklı numara (`#99`) ile hiçbir satırın taşmadığını kontrol et.
+3. README'yi güncelle. Ekran görüntüleri bölümünü yeni tasarıma göre yenilemesi için kullanıcıya hatırlat.
+4. Release APK'yı yeniden üret ve commit at.
+
+**Bitti sayılır:**
+- Tüm ekranlar yeni tasarım sistemini kullanıyor.
+- Kodda sabit renk kodu kalmadı.
+- Forma numaraları her yerde görünüyor ve eski kayıtlar sorunsuz taşındı.
+- Animasyonlar akıcı çalışıyor.
 - `flutter analyze` ve `flutter test` temiz geçiyor.
 
 ---

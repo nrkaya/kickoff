@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Yazı tipleri (google_fonts) ilk açılışta internetten indirilir. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="KickOff"
         android:name="${applicationName}"
