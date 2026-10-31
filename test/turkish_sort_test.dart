@@ -1,10 +1,7 @@
 import 'dart:convert';
 
 import 'package:denk/screens/match_setup_screen.dart';
-import 'package:denk/screens/player_form_sheet.dart';
 import 'package:denk/screens/players_screen.dart';
-import 'package:denk/models/player.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -54,38 +51,5 @@ void main() {
       'Çağrı',
       'Deniz',
     ]);
-  });
-
-  testWidgets('formda aynı isim, büyük/küçük ve Türkçe harf farkıyla da '
-      'yakalanır', (tester) async {
-    await tester.pumpWidget(
-      testApp(
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showPlayerFormSheet(
-              context,
-              existingPlayers: const [
-                Player(id: '1', name: 'İsmail', rating: 3, number: 5),
-                Player(id: '2', name: 'Işık', rating: 3, number: 6),
-              ],
-            ),
-            child: const Text('aç'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('aç'));
-    await tester.pumpAndSettle();
-
-    for (final name in ['IŞIK', 'ismail']) {
-      await tester.enterText(find.byType(TextField).first, name);
-      await tester.tap(find.text('KAYDET'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Bu isimde oyuncu zaten var'),
-        findsOneWidget,
-        reason: name,
-      );
-    }
   });
 }

@@ -48,4 +48,36 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('boş isimle kaydetmeye çalışınca hata görünür', (tester) async {
+    await _openForm(tester, const []);
+
+    await tester.enterText(find.widgetWithText(TextField, 'İsim'), '   ');
+    await tester.tap(find.text('KAYDET'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('İsim boş bırakılamaz'), findsOneWidget);
+    // Form kapanmadı.
+    expect(find.text('KAYDET'), findsOneWidget);
+  });
+
+  testWidgets('aynı isimle kaydetmeye çalışınca uyarı görünür (büyük/küçük '
+      've Türkçe harf farkıyla da)', (tester) async {
+    await _openForm(tester, const [
+      Player(id: '1', name: 'Ali', rating: 3, number: 4),
+      Player(id: '2', name: 'İsmail', rating: 3, number: 5),
+      Player(id: '3', name: 'Işık', rating: 3, number: 6),
+    ]);
+
+    for (final name in ['Ali', 'ALİ', 'ismail', 'IŞIK']) {
+      await tester.enterText(find.widgetWithText(TextField, 'İsim'), name);
+      await tester.tap(find.text('KAYDET'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Bu isimde oyuncu zaten var'),
+        findsOneWidget,
+        reason: name,
+      );
+    }
+  });
 }
