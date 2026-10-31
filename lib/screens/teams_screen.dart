@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/formation.dart';
@@ -11,6 +14,13 @@ import '../widgets/pitch_painter.dart';
 import '../widgets/player_token.dart';
 import '../widgets/star_rating.dart';
 
+const _redColor = Color(0xFFD32F2F); // Colors.red.shade700
+const _blueColor = Color(0xFF1976D2); // Colors.blue.shade700
+
+/// Rozet çapı: tam sahada küçük, yarı sahada büyük.
+const _fullTokenSize = 38.0;
+const _halfTokenSize = 52.0;
+
 class TeamsScreen extends StatefulWidget {
   /// Seçilen oyuncular. Yeniden karıştırmak için gerekir.
   final List<Player> players;
@@ -22,6 +32,17 @@ class TeamsScreen extends StatefulWidget {
   State<TeamsScreen> createState() => _TeamsScreenState();
 }
 
+/// Sahadaki bir rozet: hangi takımın hangi oyuncusu, nerede.
+/// [position] bu sahaya göre 0–1 arası, y alttan yukarı.
+class _Placement {
+  final TeamSquad squad;
+  final Player player;
+  final Color color;
+  final Offset position;
+
+  const _Placement(this.squad, this.player, this.color, this.position);
+}
+
 class _TeamsScreenState extends State<TeamsScreen> {
   late TeamResult _result;
 
@@ -29,8 +50,12 @@ class _TeamsScreenState extends State<TeamsScreen> {
   late TeamSquad _redSquad;
   late TeamSquad _blueSquad;
 
-  /// Rozetlerde numara mı baş harf mi yazsın. İki takım için ortak.
+  /// Rozetlerde numara mı baş harf mi yazsın. Üç sekme için ortak.
   bool _showNumbers = true;
+
+  /// Sürüklenen rozetin oyuncusu ve sürüklemenin başladığı konum.
+  String? _draggingId;
+  Offset? _dragStart;
 
   @override
   void initState() {
@@ -70,229 +95,501 @@ class _TeamsScreenState extends State<TeamsScreen> {
     });
   }
 
-  String _tokenLabel(TeamSquad squad, Player player) {
-    return _showNumbers
-        ? '${squad.jerseyNumbers[player.id]}'
-        : initials(player.name);
-  }
-
   Future<void> _share() async {
     await SharePlus.instance.share(ShareParams(text: buildShareText(_result)));
   }
 
+  Future<void> _editJerseyNumber(TeamSquad squad, Player player) async {
+    final number = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _JerseyNumberSheet(squad: squad, player: player),
+    );
+    if (number == null) return;
+    setState(() => squad.jerseyNumbers[player.id] = number);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Takımlar'),
-        actions: [
-          // Basınca geçilecek modun ikonu görünür.
-          IconButton(
-            icon: Icon(_showNumbers ? Icons.abc : Icons.tag),
-            tooltip: _showNumbers ? 'Baş harfleri göster' : 'Numaraları göster',
-            onPressed: () => setState(() => _showNumbers = !_showNumbers),
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Takımlar'),
+          actions: [
+            // Basınca geçilecek modun ikonu görünür.
+            IconButton(
+              icon: Icon(_showNumbers ? Icons.abc : Icons.tag),
+              tooltip: _showNumbers
+                  ? 'Baş harfleri göster'
+                  : 'Numaraları göster',
+              onPressed: () => setState(() => _showNumbers = !_showNumbers),
+            ),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Maç'),
+              Tab(text: 'Kırmızı'),
+              Tab(text: 'Mavi'),
+            ],
           ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        ),
+        body: TabBarView(
+          // Rozet sürüklerken sekme kaymasın; sekmeler üstten seçilir.
+          physics: const NeverScrollableScrollPhysics(),
           children: [
-            _buildBalanceIndicator(),
-            const SizedBox(height: 16),
-            ..._buildTemporaryPreview(),
-            _buildTeams(),
+            _buildMatchTab(),
+            _buildTeamTab(_redSquad, _redColor),
+            _buildTeamTab(_blueSquad, _blueColor),
           ],
         ),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _reshuffle,
-                  icon: const Icon(Icons.shuffle),
-                  label: const Text('Yeniden Karıştır'),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _reshuffle,
+                    icon: const Icon(Icons.shuffle),
+                    label: const Text('Yeniden Karıştır'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _share,
-                  icon: const Icon(Icons.share),
-                  label: const Text('Paylaş'),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _share,
+                    icon: const Icon(Icons.share),
+                    label: const Text('Paylaş'),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  // GEÇİCİ (Aşama 6B.1–6B.4): saha, rozet ve kadro durumunu telefonda
-  // kontrol etmek için. 6B.5'te bu ekran sekmeli yapıya geçince kaldırılacak.
-  List<Widget> _buildTemporaryPreview() {
-    return [
-      ..._previewTeam('Kırmızı', _redSquad, Colors.red.shade700),
-      ..._previewTeam('Mavi', _blueSquad, Colors.blue.shade700),
-    ];
-  }
+  // ---------------------------------------------------------------------
+  // Maç sekmesi: iki takım tam sahada karşılıklı, sadece gösterim.
 
-  List<Widget> _previewTeam(String name, TeamSquad squad, Color color) {
-    const tokenSize = 52.0;
-    final lineup = squad.lineup;
-
-    return [
-      Text(
-        '$name · ${squad.formation.name}',
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      const SizedBox(height: 8),
-      AspectRatio(
-        aspectRatio: PitchPainter.halfAspectRatio,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final field = PitchPainter.fieldRect(constraints.biggest);
-            // Kaleci kale çizgisine çok yakın; adı sahanın altına taşabilir,
-            // kesilmesin.
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Positioned.fill(
-                  child: CustomPaint(painter: PitchPainter(halfOnly: true)),
-                ),
-                for (final player in squad.players)
-                  Positioned(
-                    // Rozet genişliği çapın 2.4 katı; dairenin merkezi
-                    // konuma gelsin.
-                    left:
-                        field.left +
-                        squad.playerPositions[player.id]!.dx * field.width -
-                        tokenSize * 1.2,
-                    top:
-                        field.bottom -
-                        squad.playerPositions[player.id]!.dy * field.height -
-                        tokenSize / 2,
-                    child: PlayerToken(
-                      label: _tokenLabel(squad, player),
-                      name: player.name,
-                      teamColor: color,
-                      isGoalkeeper:
-                          player == lineup.goalkeeper &&
-                          !lineup.isStandInGoalkeeper,
-                      isStandInGoalkeeper:
-                          player == lineup.goalkeeper &&
-                          lineup.isStandInGoalkeeper,
-                      size: tokenSize,
+  Widget _buildMatchTab() {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          _buildScoreboard(),
+          const SizedBox(height: 12),
+          Expanded(
+            child: _fitPitch(
+              aspectRatio: PitchPainter.fullAspectRatio,
+              tokenSize: _fullTokenSize,
+              child: _buildPitch(
+                halfOnly: false,
+                placements: [
+                  // Kırmızı alt yarıda, Mavi üst yarıda aynalanmış.
+                  for (final player in _redSquad.players)
+                    _Placement(
+                      _redSquad,
+                      player,
+                      _redColor,
+                      _toBottomHalf(_redSquad.playerPositions[player.id]!),
                     ),
-                  ),
-              ],
-            );
-          },
-        ),
+                  for (final player in _blueSquad.players)
+                    _Placement(
+                      _blueSquad,
+                      player,
+                      _blueColor,
+                      _toTopHalf(_blueSquad.playerPositions[player.id]!),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
-      // Kalecinin taşan adına yer.
-      const SizedBox(height: tokenSize * 0.8),
-    ];
+    );
   }
 
-  Widget _buildBalanceIndicator() {
-    final difference = _result.difference;
-    // Açık temada koyu, koyu temada açık ton: iki temada da okunsun.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = difference >= 3
-        ? (isDark ? Colors.orange.shade300 : Colors.orange.shade800)
-        : (isDark ? Colors.green.shade300 : Colors.green.shade800);
+  /// Yarı saha konumunu tam sahanın alt yarısına çevirir.
+  Offset _toBottomHalf(Offset p) => Offset(p.dx, p.dy / 2);
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+  /// Yarı saha konumunu tam sahanın üst yarısına aynalar.
+  Offset _toTopHalf(Offset p) => Offset(p.dx, 1 - p.dy / 2);
+
+  Widget _buildScoreboard() {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '🔴 Kırmızı',
+                  textAlign: TextAlign.right,
+                  style: textTheme.titleMedium,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  '${_result.totalA} — ${_result.totalB}',
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Expanded(child: Text('Mavi 🔵', style: textTheme.titleMedium)),
+            ],
+          ),
+          Text(
+            '${_redSquad.formation.name} vs ${_blueSquad.formation.name}',
+            style: textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Takım sekmesi: tek takımın yarı sahası, diziliş seçimi ve sürükleme.
+
+  Widget _buildTeamTab(TeamSquad squad, Color color) {
+    return Column(
       children: [
-        Icon(Icons.balance, color: color),
-        const SizedBox(width: 8),
+        _buildFormationPicker(squad),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _fitPitch(
+              aspectRatio: PitchPainter.halfAspectRatio,
+              tokenSize: _halfTokenSize,
+              alignment: Alignment.center,
+              child: _buildPitch(
+                halfOnly: true,
+                interactive: true,
+                placements: [
+                  for (final player in squad.players)
+                    _Placement(
+                      squad,
+                      player,
+                      color,
+                      squad.playerPositions[player.id]!,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
         Text(
-          difference == 0 ? 'Tam denk!' : 'Puan farkı: $difference',
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(color: color, fontWeight: FontWeight.bold),
+          'Rozeti sürükleyerek yerini değiştir, dokunarak numarasını düzenle.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        TextButton.icon(
+          onPressed: () => setState(squad.resetPositions),
+          icon: const Icon(Icons.restart_alt),
+          label: const Text('Dizilişe Sıfırla'),
         ),
       ],
     );
   }
 
-  Widget _buildTeams() {
-    final red = _buildTeamCard(
-      'Kırmızı Takım',
-      Colors.red.shade700,
-      _result.teamA,
-      _result.totalA,
-    );
-    final blue = _buildTeamCard(
-      'Mavi Takım',
-      Colors.blue.shade700,
-      _result.teamB,
-      _result.totalB,
-    );
-
-    // Geniş ekranda (tablet, yatay telefon) kartlar yan yana.
-    if (MediaQuery.sizeOf(context).width > 600) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildFormationPicker(TeamSquad squad) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(
         children: [
-          Expanded(child: red),
-          const SizedBox(width: 16),
-          Expanded(child: blue),
+          Text('Diziliş', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(width: 12),
+          for (final formation in squad.formations)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(formation.name),
+                selected: formation == squad.formation,
+                onSelected: (_) {
+                  setState(() => squad.applyFormation(formation));
+                },
+              ),
+            ),
         ],
-      );
-    }
-
-    return Column(children: [red, const SizedBox(height: 16), blue]);
+      ),
+    );
   }
 
-  Widget _buildTeamCard(
-    String name,
-    Color color,
-    List<Player> team,
-    int total,
-  ) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Kartın üst şeridi takımın renginde. İki satır: dar kartlarda
-          // yan yana sığmıyor.
-          Container(
-            color: color,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  '${team.length} oyuncu · Toplam: $total',
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ],
+  // ---------------------------------------------------------------------
+  // Saha ve rozetler (iki sekme de kullanır).
+
+  /// Sahayı eldeki alana sığdırır. Altta, kale çizgisine yakın kalecinin
+  /// taşan adına yer bırakır.
+  Widget _fitPitch({
+    required double aspectRatio,
+    required double tokenSize,
+    required Widget child,
+    Alignment alignment = Alignment.topCenter,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = math.min(
+          constraints.maxWidth,
+          (constraints.maxHeight - tokenSize) * aspectRatio,
+        );
+        return Align(
+          alignment: alignment,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: tokenSize),
+            child: SizedBox(
+              width: width,
+              height: width / aspectRatio,
+              child: child,
             ),
           ),
-          for (final player in team)
-            ListTile(
-              leading: player.isGoalkeeper
-                  ? Icon(Icons.shield, color: color, semanticLabel: 'Kaleci')
-                  : const SizedBox(width: 24),
-              title: Text(player.name, overflow: TextOverflow.ellipsis),
-              trailing: StarRating(rating: player.rating, size: 14),
+        );
+      },
+    );
+  }
+
+  Widget _buildPitch({
+    required bool halfOnly,
+    required List<_Placement> placements,
+    bool interactive = false,
+  }) {
+    final tokenSize = halfOnly ? _halfTokenSize : _fullTokenSize;
+
+    // Sürüklenen rozet diğerlerinin üstünde görünsün.
+    final ordered = [
+      ...placements.where((p) => p.player.id != _draggingId),
+      ...placements.where((p) => p.player.id == _draggingId),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final field = PitchPainter.fieldRect(constraints.biggest);
+
+        // Rozetlerin adı sahanın dışına taşabilir, kesilmesin.
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: CustomPaint(painter: PitchPainter(halfOnly: halfOnly)),
             ),
-        ],
+            for (final p in ordered)
+              AnimatedPositioned(
+                key: ValueKey(p.player.id),
+                // Sürüklenen rozet parmağı gecikmeden izlesin.
+                duration: p.player.id == _draggingId
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+                // Rozet genişliği çapın 2.4 katı; dairenin merkezi konuma
+                // gelsin.
+                left:
+                    field.left + p.position.dx * field.width - tokenSize * 1.2,
+                top:
+                    field.bottom - p.position.dy * field.height - tokenSize / 2,
+                child: interactive
+                    ? _buildDraggableToken(p, field)
+                    : _buildToken(p, tokenSize),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildToken(_Placement p, double size) {
+    final lineup = p.squad.lineup;
+    final inGoal = p.player == lineup.goalkeeper;
+
+    return PlayerToken(
+      label: _showNumbers
+          ? '${p.squad.jerseyNumbers[p.player.id]}'
+          : initials(p.player.name),
+      name: p.player.name,
+      teamColor: p.color,
+      isGoalkeeper: inGoal && !lineup.isStandInGoalkeeper,
+      isStandInGoalkeeper: inGoal && lineup.isStandInGoalkeeper,
+      size: size,
+    );
+  }
+
+  Widget _buildDraggableToken(_Placement p, Rect field) {
+    final squad = p.squad;
+    final id = p.player.id;
+
+    return GestureDetector(
+      onTap: () => _editJerseyNumber(squad, p.player),
+      onPanStart: (_) {
+        setState(() {
+          _draggingId = id;
+          _dragStart = squad.playerPositions[id];
+        });
+      },
+      onPanUpdate: (details) {
+        // Parmağın hareketini 0–1 konuma çevir, yarı sahanın içinde tut.
+        final current = squad.playerPositions[id]!;
+        setState(() {
+          squad.playerPositions[id] = Offset(
+            (current.dx + details.delta.dx / field.width).clamp(0.0, 1.0),
+            (current.dy - details.delta.dy / field.height).clamp(0.0, 1.0),
+          );
+        });
+      },
+      onPanEnd: (_) => _finishDrag(squad, id, field),
+      onPanCancel: () => _finishDrag(squad, id, field),
+      child: _buildToken(p, _halfTokenSize),
+    );
+  }
+
+  /// Rozet başka bir rozetin üstüne bırakıldıysa iki oyuncu yer değiştirir.
+  /// Rozet merkezleri arası mesafe rozet çapından küçükse üstüne sayılır.
+  void _finishDrag(TeamSquad squad, String id, Rect field) {
+    final dropped = squad.playerPositions[id]!;
+    String? targetId;
+    var closest = _halfTokenSize;
+
+    for (final other in squad.players) {
+      if (other.id == id) continue;
+      final position = squad.playerPositions[other.id]!;
+      final distance = Offset(
+        (position.dx - dropped.dx) * field.width,
+        (position.dy - dropped.dy) * field.height,
+      ).distance;
+      if (distance < closest) {
+        closest = distance;
+        targetId = other.id;
+      }
+    }
+
+    setState(() {
+      if (targetId != null && _dragStart != null) {
+        squad.playerPositions[id] = squad.playerPositions[targetId]!;
+        squad.playerPositions[targetId] = _dragStart!;
+      }
+      _draggingId = null;
+      _dragStart = null;
+    });
+  }
+}
+
+/// Rozete dokununca açılan sayfa: oyuncu bilgisi ve forma numarası.
+class _JerseyNumberSheet extends StatefulWidget {
+  final TeamSquad squad;
+  final Player player;
+
+  const _JerseyNumberSheet({required this.squad, required this.player});
+
+  @override
+  State<_JerseyNumberSheet> createState() => _JerseyNumberSheetState();
+}
+
+class _JerseyNumberSheetState extends State<_JerseyNumberSheet> {
+  late final TextEditingController _controller;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: '${widget.squad.jerseyNumbers[widget.player.id]}',
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final number = int.tryParse(_controller.text);
+    if (number == null || number < 1 || number > 99) {
+      setState(() => _errorText = 'Numara 1 ile 99 arasında olmalı');
+      return;
+    }
+
+    final owner = widget.squad.players
+        .where(
+          (p) =>
+              p.id != widget.player.id &&
+              widget.squad.jerseyNumbers[p.id] == number,
+        )
+        .firstOrNull;
+    if (owner != null) {
+      setState(
+        () => _errorText = 'Bu numara takımda ${owner.name} oyuncusunda',
+      );
+      return;
+    }
+
+    Navigator.pop(context, number);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lineup = widget.squad.lineup;
+    final inGoal = widget.player == lineup.goalkeeper;
+
+    return Padding(
+      // Klavye açılınca form klavyenin üstüne çıksın.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.player.name,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                StarRating(rating: widget.player.rating, size: 20),
+                if (inGoal) ...[
+                  const SizedBox(width: 12),
+                  Text(lineup.isStandInGoalkeeper ? 'Kaleye geçti' : 'Kaleci'),
+                ],
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _controller,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              maxLength: 2,
+              decoration: InputDecoration(
+                labelText: 'Forma numarası',
+                border: const OutlineInputBorder(),
+                errorText: _errorText,
+              ),
+              onChanged: (_) {
+                if (_errorText != null) setState(() => _errorText = null);
+              },
+              onSubmitted: (_) => _save(),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _save,
+                child: const Text('Kaydet'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
