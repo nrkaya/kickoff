@@ -1,0 +1,98 @@
+import 'package:denk/models/formation.dart';
+import 'package:denk/models/player.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+List<String> names(List<Formation> formations) =>
+    formations.map((f) => f.name).toList();
+
+void main() {
+  test('her dizilişte konum sayısı oyuncu sayısına eşit, koordinatlar 0–1 arasında', () {
+    for (var fieldPlayers = 0; fieldPlayers <= 15; fieldPlayers++) {
+      final presets = Formation.presetsFor(fieldPlayers);
+      expect(presets, isNotEmpty, reason: '$fieldPlayers saha oyuncusu');
+
+      for (final formation in presets) {
+        final reason = '${formation.name} ($fieldPlayers saha oyuncusu)';
+        expect(formation.playerCount, fieldPlayers, reason: reason);
+
+        final spots = positions(formation);
+        // Kaleci de dahil: takımdaki oyuncu sayısı kadar konum.
+        expect(spots.length, fieldPlayers + 1, reason: reason);
+        for (final spot in spots) {
+          expect(spot.dx, inInclusiveRange(0, 1), reason: reason);
+          expect(spot.dy, inInclusiveRange(0, 1), reason: reason);
+        }
+      }
+    }
+  });
+
+  test('plandaki hazır dizilişler', () {
+    expect(names(Formation.presetsFor(3)), ['1-1-1', '2-1', '1-2']);
+    expect(names(Formation.presetsFor(6)), ['2-3-1', '3-2-1', '2-2-2', '3-3']);
+    expect(names(Formation.presetsFor(8)), ['3-3-2', '3-4-1', '4-3-1']);
+    expect(names(Formation.presetsFor(9)), ['4-4-1', '4-3-2', '3-4-2']);
+    // 9'dan fazlası son sıraya eklenir.
+    expect(names(Formation.presetsFor(11)), ['4-4-3', '4-3-4', '3-4-4']);
+  });
+
+  test('listede olmayan sayılar 3 sıraya bölünür, boş sıra atlanır', () {
+    expect(names(Formation.presetsFor(2)), ['1-1']);
+    expect(names(Formation.presetsFor(1)), ['1']);
+    expect(Formation.presetsFor(0).single.rows, isEmpty);
+  });
+
+  test(
+    'konumlar: kaleci altta ortada, sıralar 0.25–0.85, oyuncular 0.15–0.85',
+    () {
+      final spots = positions(const Formation([2, 3, 1]));
+
+      expect(spots.first, const Offset(0.5, 0.06));
+      // Savunma (2 kişi)
+      expect(spots[1], const Offset(0.15, 0.25));
+      expect(spots[2], const Offset(0.85, 0.25));
+      // Orta saha (3 kişi)
+      expect(spots[3].dy, closeTo(0.55, 1e-9));
+      expect(spots[4].dx, closeTo(0.5, 1e-9));
+      // Hücum (tek kişi ortada)
+      expect(spots[6], const Offset(0.5, 0.85));
+    },
+  );
+
+  group('kaleci seçimi', () {
+    const keeperA = Player(
+      id: 'k1',
+      name: 'Kaleci A',
+      rating: 4,
+      isGoalkeeper: true,
+    );
+    const keeperB = Player(
+      id: 'k2',
+      name: 'Kaleci B',
+      rating: 2,
+      isGoalkeeper: true,
+    );
+    const strong = Player(id: 's', name: 'Güçlü', rating: 5);
+    const weak = Player(id: 'w', name: 'Zayıf', rating: 1);
+
+    test('kaleci varsa kaleye o geçer', () {
+      final lineup = Lineup.fromTeam(const [keeperA, strong, weak]);
+      expect(lineup.goalkeeper, keeperA);
+      expect(lineup.isStandInGoalkeeper, isFalse);
+      expect(lineup.fieldPlayers, [strong, weak]);
+    });
+
+    test('kaleci yoksa puanı en düşük oyuncu kaleye geçer', () {
+      final lineup = Lineup.fromTeam(const [strong, weak]);
+      expect(lineup.goalkeeper, weak);
+      expect(lineup.isStandInGoalkeeper, isTrue);
+      expect(lineup.fieldPlayers, [strong]);
+    });
+
+    test('2 kaleci varsa puanı yüksek olan kalede, diğeri sahada', () {
+      final lineup = Lineup.fromTeam(const [weak, keeperB, strong, keeperA]);
+      expect(lineup.goalkeeper, keeperA);
+      expect(lineup.isStandInGoalkeeper, isFalse);
+      expect(lineup.fieldPlayers, [weak, keeperB, strong]);
+    });
+  });
+}

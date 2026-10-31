@@ -1,0 +1,149 @@
+import 'dart:ui' show Offset;
+
+import 'player.dart';
+
+/// Diziliş: savunmadan hücuma doğru her sıradaki oyuncu sayısı.
+/// Örneğin `[2, 3, 1]` "2-3-1" demektir. Kaleci dahil değildir.
+class Formation {
+  final List<int> rows;
+
+  const Formation(this.rows);
+
+  int get playerCount => rows.fold(0, (sum, count) => sum + count);
+
+  /// "2-3-1" gibi görünen ad.
+  String get name => rows.join('-');
+
+  @override
+  bool operator ==(Object other) => other is Formation && other.name == name;
+
+  @override
+  int get hashCode => name.hashCode;
+
+  static const Map<int, List<List<int>>> _presets = {
+    3: [
+      [1, 1, 1],
+      [2, 1],
+      [1, 2],
+    ],
+    4: [
+      [2, 2],
+      [1, 2, 1],
+      [2, 1, 1],
+    ],
+    5: [
+      [2, 2, 1],
+      [1, 2, 2],
+      [2, 1, 2],
+      [3, 2],
+    ],
+    6: [
+      [2, 3, 1],
+      [3, 2, 1],
+      [2, 2, 2],
+      [3, 3],
+    ],
+    7: [
+      [3, 3, 1],
+      [2, 3, 2],
+      [3, 2, 2],
+      [2, 4, 1],
+    ],
+    8: [
+      [3, 3, 2],
+      [3, 4, 1],
+      [4, 3, 1],
+    ],
+  };
+
+  /// 9 saha oyuncusu için. Daha fazlası son sıraya eklenir.
+  static const List<List<int>> _largePresets = [
+    [4, 4, 1],
+    [4, 3, 2],
+    [3, 4, 2],
+  ];
+
+  /// Saha oyuncusu sayısına göre hazır dizilişler. İlki varsayılandır.
+  static List<Formation> presetsFor(int fieldPlayers) {
+    final presets = _presets[fieldPlayers];
+    if (presets != null) {
+      return [for (final rows in presets) Formation(rows)];
+    }
+
+    if (fieldPlayers >= 9) {
+      final extra = fieldPlayers - 9;
+      return [
+        for (final rows in _largePresets)
+          Formation([...rows.take(rows.length - 1), rows.last + extra]),
+      ];
+    }
+
+    // Listede olmayan sayı (0–2): 3 sıraya olabildiğince eşit böl,
+    // boş kalan sıraları atla.
+    final rows = [
+      for (var i = 0; i < 3; i++)
+        fieldPlayers ~/ 3 + (i < fieldPlayers % 3 ? 1 : 0),
+    ]..removeWhere((count) => count == 0);
+    return [Formation(rows)];
+  }
+}
+
+/// Dizilişteki konumlar, yarı saha içinde 0–1 arası. İlk eleman kalecidir.
+///
+/// `x = 0` sol kenar, `x = 1` sağ kenar. `y = 0` kendi kalesi (alt),
+/// `y = 1` orta çizgi.
+List<Offset> positions(Formation f) {
+  const goalkeeper = Offset(0.5, 0.06);
+  final rowCount = f.rows.length;
+
+  return [
+    goalkeeper,
+    for (var row = 0; row < rowCount; row++)
+      for (var i = 0; i < f.rows[row]; i++)
+        Offset(
+          _spread(i, f.rows[row], 0.15, 0.85),
+          _spread(row, rowCount, 0.25, 0.85),
+        ),
+  ];
+}
+
+/// [count] elemanı [start] ile [end] arasına eşit aralıkla dağıtır.
+/// Tek eleman varsa ortada durur.
+double _spread(int index, int count, double start, double end) {
+  if (count == 1) return (start + end) / 2;
+  return start + index * (end - start) / (count - 1);
+}
+
+/// Bir takımın kalecisi ve saha oyuncuları.
+class Lineup {
+  final Player goalkeeper;
+
+  /// Takımda kaleci yoksa kaleye geçici olarak geçen oyuncu.
+  final bool isStandInGoalkeeper;
+
+  final List<Player> fieldPlayers;
+
+  const Lineup({
+    required this.goalkeeper,
+    required this.isStandInGoalkeeper,
+    required this.fieldPlayers,
+  });
+
+  /// Kaleye puanı en yüksek kaleci geçer, diğer kaleciler sahada oynar.
+  /// Takımda kaleci yoksa puanı en düşük oyuncu kaleye geçer.
+  factory Lineup.fromTeam(List<Player> team) {
+    final keepers = team.where((p) => p.isGoalkeeper).toList();
+    final Player goalkeeper;
+    if (keepers.isNotEmpty) {
+      goalkeeper = keepers.reduce((a, b) => b.rating > a.rating ? b : a);
+    } else {
+      goalkeeper = team.reduce((a, b) => b.rating <= a.rating ? b : a);
+    }
+
+    return Lineup(
+      goalkeeper: goalkeeper,
+      isStandInGoalkeeper: keepers.isEmpty,
+      fieldPlayers: team.where((p) => p != goalkeeper).toList(),
+    );
+  }
+}

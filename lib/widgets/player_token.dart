@@ -10,6 +10,10 @@ class PlayerToken extends StatelessWidget {
   final Color teamColor;
   final bool isGoalkeeper;
 
+  /// Takımda kaleci yokken kaleye geçen oyuncu. Adının altında
+  /// "(kaleci)" yazar.
+  final bool isStandInGoalkeeper;
+
   /// Dairenin çapı: tam sahada 38, yarı sahada 52.
   final double size;
 
@@ -19,6 +23,7 @@ class PlayerToken extends StatelessWidget {
     required this.name,
     required this.teamColor,
     this.isGoalkeeper = false,
+    this.isStandInGoalkeeper = false,
     this.size = 38,
   });
 
@@ -80,11 +85,24 @@ class PlayerToken extends StatelessWidget {
               color: Colors.black54,
               borderRadius: BorderRadius.circular(size),
             ),
-            child: Text(
-              shortFirstName(name),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Colors.white, fontSize: size * 0.26),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  shortFirstName(name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white, fontSize: size * 0.26),
+                ),
+                if (isStandInGoalkeeper)
+                  Text(
+                    '(kaleci)',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: size * 0.22,
+                    ),
+                  ),
+              ],
             ),
           ),
         ],

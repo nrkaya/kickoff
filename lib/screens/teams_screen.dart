@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../models/formation.dart';
 import '../models/player.dart';
 import '../models/team_result.dart';
 import '../services/share_text.dart';
@@ -83,63 +84,69 @@ class _TeamsScreenState extends State<TeamsScreen> {
     );
   }
 
-  // GEÇİCİ (Aşama 6B.1–6B.2): saha çizimini ve rozetleri telefonda kontrol
+  // GEÇİCİ (Aşama 6B.1–6B.3): saha, rozet ve dizilişi telefonda kontrol
   // etmek için. 6B.5'te bu ekran sekmeli yapıya geçince kaldırılacak.
   List<Widget> _buildTemporaryPreview() {
-    final red = Colors.red.shade700;
-    final blue = Colors.blue.shade700;
+    return [
+      ..._previewTeam('Kırmızı', _result.teamA, Colors.red.shade700),
+      ..._previewTeam('Mavi', _result.teamB, Colors.blue.shade700),
+    ];
+  }
 
-    Widget pitchWithTokens(bool half, List<Widget> tokens) {
-      return Stack(
-        children: [
-          AspectRatio(
-            aspectRatio: half
-                ? PitchPainter.halfAspectRatio
-                : PitchPainter.fullAspectRatio,
-            child: CustomPaint(painter: PitchPainter(halfOnly: half)),
-          ),
-          Positioned.fill(
-            child: Center(
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                runSpacing: 8,
-                children: tokens,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
+  List<Widget> _previewTeam(String name, List<Player> team, Color color) {
+    const tokenSize = 52.0;
+    final lineup = Lineup.fromTeam(team);
+    final formation = Formation.presetsFor(lineup.fieldPlayers.length).first;
+    final spots = positions(formation);
+    final players = [lineup.goalkeeper, ...lineup.fieldPlayers];
 
     return [
-      pitchWithTokens(false, [
-        for (var i = 0; i < _result.teamA.length; i++)
-          PlayerToken(
-            label: '${i + 1}',
-            name: _result.teamA[i].name,
-            teamColor: red,
-            isGoalkeeper: _result.teamA[i].isGoalkeeper,
-          ),
-        for (final player in _result.teamB)
-          PlayerToken(
-            label: initials(player.name),
-            name: player.name,
-            teamColor: blue,
-            isGoalkeeper: player.isGoalkeeper,
-          ),
-      ]),
-      const SizedBox(height: 16),
-      pitchWithTokens(true, [
-        for (final player in _result.teamA)
-          PlayerToken(
-            label: initials(player.name),
-            name: player.name,
-            teamColor: red,
-            isGoalkeeper: player.isGoalkeeper,
-            size: 52,
-          ),
-      ]),
-      const SizedBox(height: 16),
+      Text(
+        '$name · ${formation.name}',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 8),
+      AspectRatio(
+        aspectRatio: PitchPainter.halfAspectRatio,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final field = PitchPainter.fieldRect(constraints.biggest);
+            // Kaleci kale çizgisine çok yakın; adı sahanın altına taşabilir,
+            // kesilmesin.
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Positioned.fill(
+                  child: CustomPaint(painter: PitchPainter(halfOnly: true)),
+                ),
+                for (var i = 0; i < players.length; i++)
+                  Positioned(
+                    // Rozet genişliği çapın 2.4 katı; dairenin merkezi
+                    // konuma gelsin.
+                    left:
+                        field.left +
+                        spots[i].dx * field.width -
+                        tokenSize * 1.2,
+                    top:
+                        field.bottom -
+                        spots[i].dy * field.height -
+                        tokenSize / 2,
+                    child: PlayerToken(
+                      label: initials(players[i].name),
+                      name: players[i].name,
+                      teamColor: color,
+                      isGoalkeeper: i == 0 && !lineup.isStandInGoalkeeper,
+                      isStandInGoalkeeper: i == 0 && lineup.isStandInGoalkeeper,
+                      size: tokenSize,
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+      // Kalecinin taşan adına yer.
+      const SizedBox(height: tokenSize * 0.8),
     ];
   }
 
@@ -158,10 +165,8 @@ class _TeamsScreenState extends State<TeamsScreen> {
         const SizedBox(width: 8),
         Text(
           difference == 0 ? 'Tam denk!' : 'Puan farkı: $difference',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(color: color, fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -193,9 +198,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
       );
     }
 
-    return Column(
-      children: [red, const SizedBox(height: 16), blue],
-    );
+    return Column(children: [red, const SizedBox(height: 16), blue]);
   }
 
   Widget _buildTeamCard(
