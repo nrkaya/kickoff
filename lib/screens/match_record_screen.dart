@@ -21,6 +21,12 @@ const _red = PlayerMatchStat.red;
 const _blue = PlayerMatchStat.blue;
 const _teams = [_red, _blue];
 
+/// Bir sayacın genişliği (iki 40'lık buton, rakam ve kenar boşluğu).
+const _counterWidth = 112.0;
+
+/// İsim sayaçların yanında bundan dara kalırsa sayaçların üstüne geçer.
+const _minNameWidth = 96.0;
+
 /// Maç sonucunu ve oyuncu istatistiklerini girme ekranı.
 /// Kaydedilince kaydedilen [Match] ile geri döner.
 class MatchRecordScreen extends StatefulWidget {
@@ -401,13 +407,18 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      turkishUpperCase('Saha oyuncuları'),
-                      style: labelStyle,
+                    // Dar ekranda tek satıra sığacak kadar küçülür.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        turkishUpperCase('Saha oyuncuları'),
+                        style: labelStyle,
+                      ),
                     ),
                   ),
                   SizedBox(
-                    width: 112,
+                    width: _counterWidth,
                     child: Text(
                       'GOL',
                       textAlign: TextAlign.center,
@@ -416,7 +427,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
                   ),
                   const SizedBox(width: 6),
                   SizedBox(
-                    width: 112,
+                    width: _counterWidth,
                     child: Text(
                       turkishUpperCase('Asist'),
                       textAlign: TextAlign.center,
@@ -530,29 +541,49 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
 
   Widget _buildFieldRow(int index, {required bool canAssist}) {
     final stat = _stats[index];
+    final name = NameWithNumber(name: stat.playerName, number: stat.number);
+    final counters = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Counter(
+          label: 'Gol',
+          value: stat.goals,
+          onChanged: (value) => _updateStat(index, stat.copyWith(goals: value)),
+        ),
+        const SizedBox(width: 6),
+        Counter(
+          label: 'Asist',
+          value: stat.assists,
+          canIncrement: canAssist,
+          onChanged: (value) =>
+              _updateStat(index, stat.copyWith(assists: value)),
+        ),
+      ],
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 3, 0, 3),
-      child: Row(
-        children: [
-          Expanded(
-            child: NameWithNumber(name: stat.playerName, number: stat.number),
-          ),
-          Counter(
-            label: 'Gol',
-            value: stat.goals,
-            onChanged: (value) =>
-                _updateStat(index, stat.copyWith(goals: value)),
-          ),
-          const SizedBox(width: 6),
-          Counter(
-            label: 'Asist',
-            value: stat.assists,
-            canIncrement: canAssist,
-            onChanged: (value) =>
-                _updateStat(index, stat.copyWith(assists: value)),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final nameWidth = constraints.maxWidth - 2 * _counterWidth - 6;
+          if (nameWidth >= _minNameWidth) {
+            return Row(
+              children: [
+                Expanded(child: name),
+                counters,
+              ],
+            );
+          }
+          // Dar ekranda isim okunabilsin diye sayaçların üstünde durur.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              name,
+              const SizedBox(height: 4),
+              Align(alignment: Alignment.centerRight, child: counters),
+            ],
+          );
+        },
       ),
     );
   }

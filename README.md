@@ -4,7 +4,12 @@ Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma böl
 
 ## Özellikler
 
-- Oyuncu kaydı: isim, 1–5 yıldız puan ve kaleci bilgisi
+- Oyuncu kaydı: isim, forma numarası, 1–5 yıldız puan ve kaleci bilgisi
+- **Forma numaraları:** her oyuncunun 1–99 arası kalıcı numarası olur; listede, sahada, maç kaydında ve paylaşımda `#10` biçiminde görünür
+  - Yeni oyuncuya boştaki en küçük numara önerilir (kaleciye 1); aynı numarayı kullanan oyuncu varsa uyarı çıkar
+  - Aynı takımda iki oyuncunun numarası çakışırsa biri o maç için geçici numara alır, rozetinde küçük bir nokta görünür
+  - Eski kayıtlardaki numarasız oyunculara ilk açılışta otomatik numara verilir
+- Oyuncu listesinde isimle arama
 - Oyuncu ekleme, düzenleme, sola kaydırarak silme ve **Geri Al**
 - Liste telefonda kalıcı olarak saklanır, uygulama kapanınca kaybolmaz
 - Maç günü gelen oyuncuları seçme, **Tümünü Seç / Seçimi Temizle**
@@ -15,7 +20,7 @@ Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma böl
   - **Kırmızı / Mavi:** takımın yarı sahası yakından
 - Oyuncu sayısına göre hazır dizilişler (ör. 2-3-1, 3-2-1); diziliş değişince oyuncular animasyonla yerine kayar
 - Oyuncuları sahada sürükleyip bırakma; bir oyuncu diğerinin üstüne bırakılınca ikisi yer değiştirir, **Dizilişe Sıfırla** ile geri alınır
-- Forma numarası düzenleme; rozetlerde numara ya da baş harf (Türkçe büyük harf kurallarıyla: "ismail" → "İ")
+- Maç için forma numarası düzenleme; rozetlerde numara ya da baş harf (Türkçe büyük harf kurallarıyla: "ismail" → "İ")
 - Takımda kaleci yoksa puanı en düşük oyuncu kaleye geçer
 - **Yeniden Karıştır** ile denge bozulmadan farklı kadro (önce onay sorar)
 - **Paylaş** ile kadroyu WhatsApp grubuna **görsel** ya da **metin** olarak gönderme (puanlar ve yıldızlar paylaşılmaz)
@@ -24,13 +29,28 @@ Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma böl
   - Asist toplamı gol toplamını geçemez
   - Kayıtlı maçlar sonradan düzenlenebilir ve silinebilir
 - **İstatistik sekmesi:**
-  - Gol, asist, gol+asist, maç ya da galibiyete göre sıralama tablosu; ilk üçe madalya
+  - Gol, asist, gol+asist, maç ya da galibiyete göre sıralama tablosu; ilk üç kürsüde
   - Kaleciler tablosu: kurtarış, yenen gol, gol yemeden biten maç, maç başına yenen gol
   - Tarihli maç geçmişi ve maç detayı
 - **Oyuncu kartı:** oyuncuya uzun basınca kariyer istatistikleri ve son 5 maçın sonucu (G / B / M)
 - İstatistikler ayrıca saklanmaz, kayıtlı maçlardan her seferinde hesaplanır; maç düzenlenince ya da silinince toplamlar kendiliğinden düzelir
 - Oyuncu silinirse istatistikleri de silinir (önce onay sorulur, **Geri Al** ile geri gelir)
-- Açık ve koyu tema desteği, tüm metinler Türkçe
+- Açık ve koyu tema telefonun ayarına göre seçilir, tüm metinler Türkçe
+
+## Tasarım
+
+- Spor uygulaması havasında tema: koyu zemin, yeşil vurgu rengi, kırmızı ve mavi takım renkleri (açık temada aynı renklerin açık zemine uygun tonları)
+- Başlıklar ve rakamlar için **Barlow Condensed**, gövde metinleri için **Inter** yazı tipi
+- Tüm renkler tema dosyalarında (`lib/theme/`); ekran dosyalarında sabit renk kodu yok
+- Ortak bileşenler `lib/widgets/` altında: kart, büyük ana buton, sayaç, oyuncu avatarı, numara etiketi, boş durum ekranı
+- **Animasyonlar:**
+  - Sayfa ve sekme geçişleri kayarak ya da solup belirerek olur
+  - Listeler sırayla belirir; kartlar basınca hafifçe küçülür
+  - Takım toplamları sayarak artar, skor ve sayaçtaki rakamlar değişirken hareket eder
+  - İstatistikte oyuncu satırından oyuncu kartı büyüyerek açılır
+  - Silmek için kaydırırken çöp kutusu büyür
+  - Telefonda "animasyonları kaldır" ayarı açıksa animasyonlar atlanır
+- Küçük ekranlarda (360x640) taşma olmaz: saha rozetleri gerekirse küçülür, Maç sekmesi kaydırılabilir; maç kaydında isimler sayaçların üstüne geçer
 
 ## Dengeleme algoritması
 
@@ -51,8 +71,11 @@ Puan tabanlı açgözlü (greedy) bir algoritma kullanılır:
 - `flutter_localizations` (Flutter SDK): tarih seçici gibi hazır bileşenlerin Türkçe görünmesi için
 - [`share_plus`](https://pub.dev/packages/share_plus): kadroyu metin ya da görsel olarak paylaşmak için
 - [`path_provider`](https://pub.dev/packages/path_provider): paylaşılacak görseli geçici klasöre kaydetmek için
+- [`google_fonts`](https://pub.dev/packages/google_fonts): Barlow Condensed ve Inter yazı tipleri. Yazı tipleri ilk açılışta indirilip telefonda saklanır, bu yüzden uygulama internet izni ister; indirilemezse sistem yazı tipi kullanılır
+- [`flutter_animate`](https://pub.dev/packages/flutter_animate): listelerin sırayla belirmesi gibi kısa animasyonlar için
+- [`animations`](https://pub.dev/packages/animations): sayfa ve sekme geçişleri, oyuncu kartının büyüyerek açılması için
 - Saha çizimi `CustomPainter` ile, paket kullanılmadan yapılır
-- `flutter_test`: birim testleri (dengeleme algoritması, dizilişler, baş harfler, paylaşım metni, oyuncu ve maç modeli, istatistik hesaplama)
+- `flutter_test`: birim testleri (dengeleme algoritması, dizilişler, forma numaraları, baş harfler, paylaşım metni, oyuncu ve maç modeli, istatistik hesaplama)
 - [`flutter_launcher_icons`](https://pub.dev/packages/flutter_launcher_icons) (geliştirme bağımlılığı): uygulama ikonunu üretmek için
 
 ## Kurulum ve çalıştırma
@@ -80,4 +103,4 @@ APK şu konumda oluşur: `build/app/outputs/flutter-apk/app-release.apk`
 
 ## Ekran görüntüleri
 
-<!-- Ekran görüntülerini buraya ekle. -->
+<!-- Ekran görüntülerini yeni tasarıma göre (koyu ve açık tema) buraya ekle. -->

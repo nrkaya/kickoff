@@ -29,6 +29,12 @@ import 'match_record_screen.dart';
 const _fullTokenSize = 38.0;
 const _halfTokenSize = 52.0;
 
+/// Kısa ekranda tam sahadaki rozetler bu boya kadar küçülür.
+const _minFullTokenSize = 30.0;
+
+/// Maç sekmesi bundan kısaysa saha daha fazla küçülmez, sekme kaydırılır.
+const _minMatchTabHeight = 460.0;
+
 class TeamsScreen extends StatefulWidget {
   /// Seçilen oyuncular. Yeniden karıştırmak için gerekir.
   final List<Player> players;
@@ -323,6 +329,19 @@ class _TeamsScreenState extends State<TeamsScreen> {
   // Maç sekmesi: iki takım tam sahada karşılıklı, sadece gösterim.
 
   Widget _buildMatchTab() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final content = _buildMatchContent();
+        if (constraints.maxHeight >= _minMatchTabHeight) return content;
+        // Kısa ekranda rozetler okunamayacak kadar küçülmesin.
+        return SingleChildScrollView(
+          child: SizedBox(height: _minMatchTabHeight, child: content),
+        );
+      },
+    );
+  }
+
+  Widget _buildMatchContent() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
       child: Align(
@@ -403,9 +422,12 @@ class _TeamsScreenState extends State<TeamsScreen> {
               alignEnd: false,
             ),
           ),
-          Text(
-            'VS',
-            style: AppTheme.condensed(fontSize: 16, color: colors.textMuted),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'VS',
+              style: AppTheme.condensed(fontSize: 16, color: colors.textMuted),
+            ),
           ),
           Expanded(
             child: _buildScoreSide(
@@ -430,7 +452,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
   }) {
     final colors = context.appColors;
 
-    return Column(
+    final label = Column(
       crossAxisAlignment: alignEnd
           ? CrossAxisAlignment.end
           : CrossAxisAlignment.start,
@@ -449,24 +471,39 @@ class _TeamsScreenState extends State<TeamsScreen> {
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: colors.textMuted),
         ),
-        if (!_forShare)
-          // Toplam puan 0'dan sayarak artar; yeniden karıştırınca baştan.
-          TweenAnimationBuilder<double>(
-            key: ValueKey(_result),
-            tween: Tween(begin: 0, end: total.toDouble()),
-            duration: AppMotion.of(context, const Duration(milliseconds: 600)),
-            curve: Curves.easeOutCubic,
-            builder: (context, value, _) => Text(
-              '${value.round()}',
-              style: AppTheme.condensed(
-                fontSize: 40,
-                fontWeight: FontWeight.w800,
-                color: colors.textPrimary,
-                height: 1.1,
-              ),
-            ),
-          ),
       ],
+    );
+    // Toplam puan 0'dan sayarak artar; yeniden karıştırınca baştan.
+    final score = TweenAnimationBuilder<double>(
+      key: ValueKey(_result),
+      tween: Tween(begin: 0, end: total.toDouble()),
+      duration: AppMotion.of(context, const Duration(milliseconds: 600)),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, _) => Text(
+        '${value.round()}',
+        style: AppTheme.condensed(
+          fontSize: 40,
+          fontWeight: FontWeight.w800,
+          color: colors.textPrimary,
+          height: 1,
+        ),
+      ),
+    );
+
+    // Puanlar ortadaki VS'nin iki yanında, takım adları kenarlarda.
+    // Dar ekranda takım adı sığacak kadar küçülür.
+    final fittedLabel = Flexible(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+        child: label,
+      ),
+    );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: alignEnd
+          ? [if (!_forShare) score, const SizedBox(width: 8), fittedLabel]
+          : [fittedLabel, const SizedBox(width: 8), if (!_forShare) score],
     );
   }
 
@@ -572,8 +609,6 @@ class _TeamsScreenState extends State<TeamsScreen> {
     required List<_Placement> placements,
     bool interactive = false,
   }) {
-    final tokenSize = halfOnly ? _halfTokenSize : _fullTokenSize;
-
     // Sürüklenen rozet diğerlerinin üstünde görünsün.
     final ordered = [
       ...placements.where((p) => p.player.id != _draggingId),
@@ -583,6 +618,11 @@ class _TeamsScreenState extends State<TeamsScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final field = PitchPainter.fieldRect(constraints.biggest);
+        // Kısa sahada orta çizginin iki yanındaki rozetler üst üste
+        // binmesin diye küçülür.
+        final tokenSize = halfOnly
+            ? _halfTokenSize
+            : (field.height * 0.1).clamp(_minFullTokenSize, _fullTokenSize);
 
         // Rozetlerin adı sahanın dışına taşabilir, kesilmesin.
         return Stack(
