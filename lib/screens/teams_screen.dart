@@ -1,7 +1,11 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/formation.dart';
@@ -43,6 +47,8 @@ class _Placement {
   const _Placement(this.squad, this.player, this.color, this.position);
 }
 
+enum _ShareKind { image, text }
+
 class _TeamsScreenState extends State<TeamsScreen> {
   late TeamResult _result;
 
@@ -56,6 +62,12 @@ class _TeamsScreenState extends State<TeamsScreen> {
   /// Sürüklenen rozetin oyuncusu ve sürüklemenin başladığı konum.
   String? _draggingId;
   Offset? _dragStart;
+
+  /// Maç sekmesindeki saha ve skor tabelası; görsel paylaşımda resmi alınır.
+  final _shareImageKey = GlobalKey();
+
+  /// Görsel alınırken true: skor tabelası puanları göstermez.
+  bool _forShare = false;
 
   @override
   void initState() {
@@ -95,8 +107,75 @@ class _TeamsScreenState extends State<TeamsScreen> {
     });
   }
 
-  Future<void> _share() async {
-    await SharePlus.instance.share(ShareParams(text: buildShareText(_result)));
+  Future<void> _showShareMenu(TabController tabs) async {
+    final kind = await showModalBottomSheet<_ShareKind>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.image),
+              title: const Text('Görsel olarak paylaş'),
+              onTap: () => Navigator.pop(context, _ShareKind.image),
+            ),
+            ListTile(
+              leading: const Icon(Icons.notes),
+              title: const Text('Metin olarak paylaş'),
+              onTap: () => Navigator.pop(context, _ShareKind.text),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    switch (kind) {
+      case _ShareKind.image:
+        await _shareImage(tabs);
+      case _ShareKind.text:
+        await SharePlus.instance.share(
+          ShareParams(text: buildShareText(_result)),
+        );
+      case null:
+        break;
+    }
+  }
+
+  /// Maç sekmesindeki sahanın resmini alıp paylaşır.
+  Future<void> _shareImage(TabController tabs) async {
+    // Resim sadece ekranda çizilmiş sahadan alınabilir: Maç sekmesine geç.
+    if (tabs.index != 0) {
+      tabs.animateTo(0);
+      await Future<void>.delayed(
+        kTabScrollDuration + const Duration(milliseconds: 50),
+      );
+    }
+    if (!mounted) return;
+
+    // Tabelayı paylaşım moduna al (puanlar gizlenir) ve çizilmesini bekle.
+    setState(() => _forShare = true);
+    await WidgetsBinding.instance.endOfFrame;
+
+    final ByteData? png;
+    try {
+      final boundary =
+          _shareImageKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 3);
+      png = await image.toByteData(format: ui.ImageByteFormat.png);
+    } finally {
+      if (mounted) setState(() => _forShare = false);
+    }
+    if (png == null) return;
+
+    final directory = await getTemporaryDirectory();
+    final file = File('${directory.path}/denk_kadro.png');
+    await file.writeAsBytes(png.buffer.asUint8List());
+
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path, mimeType: 'image/png')]),
+    );
   }
 
   Future<void> _editJerseyNumber(TeamSquad squad, Player player) async {
@@ -158,10 +237,15 @@ class _TeamsScreenState extends State<TeamsScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _share,
-                    icon: const Icon(Icons.share),
-                    label: const Text('Paylaş'),
+                  // Builder: sekme denetleyicisine (DefaultTabController)
+                  // buradan ulaşılır.
+                  child: Builder(
+                    builder: (context) => FilledButton.icon(
+                      onPressed: () =>
+                          _showShareMenu(DefaultTabController.of(context)),
+                      icon: const Icon(Icons.share),
+                      label: const Text('Paylaş'),
+                    ),
                   ),
                 ),
               ],
@@ -177,38 +261,57 @@ class _TeamsScreenState extends State<TeamsScreen> {
 
   Widget _buildMatchTab() {
     return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          _buildScoreboard(),
-          const SizedBox(height: 12),
-          Expanded(
-            child: _fitPitch(
-              aspectRatio: PitchPainter.fullAspectRatio,
-              tokenSize: _fullTokenSize,
-              child: _buildPitch(
-                halfOnly: false,
-                placements: [
-                  // Kırmızı alt yarıda, Mavi üst yarıda aynalanmış.
-                  for (final player in _redSquad.players)
-                    _Placement(
-                      _redSquad,
-                      player,
-                      _redColor,
-                      _toBottomHalf(_redSquad.playerPositions[player.id]!),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: Align(
+        alignment: Alignment.topCenter,
+        // Paylaşılan görsel bu kutunun resmidir: tabela + saha.
+        child: RepaintBoundary(
+          key: _shareImageKey,
+          child: ColoredBox(
+            // Görselin zemini saydam kalmasın.
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildScoreboard(),
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: _fitPitch(
+                      aspectRatio: PitchPainter.fullAspectRatio,
+                      tokenSize: _fullTokenSize,
+                      child: _buildPitch(
+                        halfOnly: false,
+                        placements: [
+                          // Kırmızı alt yarıda, Mavi üst yarıda aynalanmış.
+                          for (final player in _redSquad.players)
+                            _Placement(
+                              _redSquad,
+                              player,
+                              _redColor,
+                              _toBottomHalf(
+                                _redSquad.playerPositions[player.id]!,
+                              ),
+                            ),
+                          for (final player in _blueSquad.players)
+                            _Placement(
+                              _blueSquad,
+                              player,
+                              _blueColor,
+                              _toTopHalf(
+                                _blueSquad.playerPositions[player.id]!,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  for (final player in _blueSquad.players)
-                    _Placement(
-                      _blueSquad,
-                      player,
-                      _blueColor,
-                      _toTopHalf(_blueSquad.playerPositions[player.id]!),
-                    ),
+                  ),
                 ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -219,6 +322,8 @@ class _TeamsScreenState extends State<TeamsScreen> {
   /// Yarı saha konumunu tam sahanın üst yarısına aynalar.
   Offset _toTopHalf(Offset p) => Offset(p.dx, 1 - p.dy / 2);
 
+  /// Paylaşılan görselde ([_forShare]) puanlar görünmez: toplamların
+  /// yerine sadece takım adları ve dizilişler kalır.
   Widget _buildScoreboard() {
     final textTheme = Theme.of(context).textTheme;
 
@@ -242,7 +347,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
-                  '${_result.totalA} — ${_result.totalB}',
+                  _forShare ? '—' : '${_result.totalA} — ${_result.totalB}',
                   style: textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -270,22 +375,23 @@ class _TeamsScreenState extends State<TeamsScreen> {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _fitPitch(
-              aspectRatio: PitchPainter.halfAspectRatio,
-              tokenSize: _halfTokenSize,
-              alignment: Alignment.center,
-              child: _buildPitch(
-                halfOnly: true,
-                interactive: true,
-                placements: [
-                  for (final player in squad.players)
-                    _Placement(
-                      squad,
-                      player,
-                      color,
-                      squad.playerPositions[player.id]!,
-                    ),
-                ],
+            child: Center(
+              child: _fitPitch(
+                aspectRatio: PitchPainter.halfAspectRatio,
+                tokenSize: _halfTokenSize,
+                child: _buildPitch(
+                  halfOnly: true,
+                  interactive: true,
+                  placements: [
+                    for (final player in squad.players)
+                      _Placement(
+                        squad,
+                        player,
+                        color,
+                        squad.playerPositions[player.id]!,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -337,7 +443,6 @@ class _TeamsScreenState extends State<TeamsScreen> {
     required double aspectRatio,
     required double tokenSize,
     required Widget child,
-    Alignment alignment = Alignment.topCenter,
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -345,15 +450,12 @@ class _TeamsScreenState extends State<TeamsScreen> {
           constraints.maxWidth,
           (constraints.maxHeight - tokenSize) * aspectRatio,
         );
-        return Align(
-          alignment: alignment,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: tokenSize),
-            child: SizedBox(
-              width: width,
-              height: width / aspectRatio,
-              child: child,
-            ),
+        return Padding(
+          padding: EdgeInsets.only(bottom: tokenSize),
+          child: SizedBox(
+            width: width,
+            height: width / aspectRatio,
+            child: child,
           ),
         );
       },
