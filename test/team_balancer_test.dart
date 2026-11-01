@@ -1,8 +1,8 @@
 import 'dart:math';
 
-import 'package:denk/models/player.dart';
-import 'package:denk/models/team_result.dart';
-import 'package:denk/services/team_balancer.dart';
+import 'package:kickoff/models/player.dart';
+import 'package:kickoff/models/team_result.dart';
+import 'package:kickoff/services/team_balancer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Verilen puanlarla oyuncu listesi üretir. İlk [goalkeepers] oyuncu kalecidir.

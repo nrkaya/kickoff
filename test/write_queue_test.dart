@@ -1,4 +1,4 @@
-import 'package:denk/services/write_queue.dart';
+import 'package:kickoff/services/write_queue.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

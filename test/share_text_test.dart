@@ -1,6 +1,6 @@
-import 'package:denk/models/player.dart';
-import 'package:denk/models/team_result.dart';
-import 'package:denk/services/share_text.dart';
+import 'package:kickoff/models/player.dart';
+import 'package:kickoff/models/team_result.dart';
+import 'package:kickoff/services/share_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

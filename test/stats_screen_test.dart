@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:denk/screens/player_card_sheet.dart';
-import 'package:denk/screens/stats_screen.dart';
+import 'package:kickoff/screens/player_card_sheet.dart';
+import 'package:kickoff/screens/stats_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

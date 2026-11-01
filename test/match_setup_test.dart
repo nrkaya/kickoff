@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:denk/screens/match_setup_screen.dart';
-import 'package:denk/widgets/app_card.dart';
+import 'package:kickoff/screens/match_setup_screen.dart';
+import 'package:kickoff/widgets/app_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

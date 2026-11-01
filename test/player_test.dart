@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:denk/models/player.dart';
-import 'package:denk/services/player_numbers.dart';
-import 'package:denk/services/player_storage.dart';
+import 'package:kickoff/models/player.dart';
+import 'package:kickoff/services/player_numbers.dart';
+import 'package:kickoff/services/player_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

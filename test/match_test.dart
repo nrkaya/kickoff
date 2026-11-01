@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:denk/models/match.dart';
-import 'package:denk/services/match_storage.dart';
+import 'package:kickoff/models/match.dart';
+import 'package:kickoff/services/match_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

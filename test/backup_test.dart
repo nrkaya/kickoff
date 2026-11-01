@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:denk/models/match.dart';
-import 'package:denk/models/player.dart';
-import 'package:denk/screens/stats_screen.dart';
-import 'package:denk/services/backup.dart';
-import 'package:denk/services/match_storage.dart';
-import 'package:denk/services/player_storage.dart';
+import 'package:kickoff/models/match.dart';
+import 'package:kickoff/models/player.dart';
+import 'package:kickoff/screens/stats_screen.dart';
+import 'package:kickoff/services/backup.dart';
+import 'package:kickoff/services/match_storage.dart';
+import 'package:kickoff/services/player_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

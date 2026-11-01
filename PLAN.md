@@ -1,6 +1,6 @@
 # KickOff - Halı Saha Takım Dengeleyici
 
-> Uygulamanın adı sonradan Denk'ten **KickOff**'a değişti. Paket adı (`denk`) aynı kalıyor.
+> Uygulamanın adı sonradan Denk'ten **KickOff**'a değişti. Aşama 11.0'dan itibaren paket adı da `kickoff`, applicationId `com.kickoff.app`. Aşağıdaki eski aşamalarda geçen "Denk", "denk" ve `com.denk` ifadeleri geçmişte kaldı. Yeni kodda her zaman KickOff kullan.
 
 > Bu dosya projenin geliştirme planıdır.
 
@@ -42,7 +42,7 @@ Halı saha maçı öncesi oyuncuları **puanlarına göre iki dengeli takıma** 
 | Maç kayıtları | `shared_preferences`, `matches` anahtarı (Aşama 8) |
 | State | `setState` |
 | ID üretimi | `DateTime.now().microsecondsSinceEpoch.toString()` (ekstra paket gerekmez) |
-| Uygulama adı | KickOff (paket adı: `denk`) |
+| Uygulama adı | KickOff (paket adı: `kickoff`, applicationId: `com.kickoff.app`) |
 
 ## Klasör yapısı (hedef)
 
@@ -617,7 +617,7 @@ Oynanan maçlar kaydedilir. Her oyuncunun istatistikleri tüm maçlar boyunca to
 
 ## Aşama 10 - Kod incelemesi düzeltmeleri ve iyileştirmeler
 
-Bir kod incelemesinde bulunan hatalar ve öneriler. Uygulamanın görünen adı artık **KickOff**. Paket adı `denk` olarak kalıyor, onu değiştirme.
+Bir kod incelemesinde bulunan hatalar ve öneriler. Uygulamanın görünen adı artık **KickOff**. *(Paket adı Aşama 11.0'da değiştirildi.)*
 
 **Kurallar:** Önce 10.1'deki hataları düzelt. Her maddeden sonra `flutter analyze` ve `flutter test` çalıştır, temizse ayrı commit at. Her hata için önce hatayı gösteren bir test yaz, sonra düzelt.
 
@@ -684,6 +684,114 @@ Bir kod incelemesinde bulunan hatalar ve öneriler. Uygulamanın görünen adı 
 2. Release APK'yı yeniden üret ve commit at.
 
 **Bitti sayılır:** 10.1'deki tüm hatalar testleriyle birlikte düzeltildi, 10.2 ve 10.3 çalışıyor, `flutter analyze` ve `flutter test` temiz geçiyor.
+
+---
+
+## Aşama 11 - Tam KickOff geçişi, örnek kadro ve ikinci inceleme düzeltmeleri
+
+**Kurallar:** Alt adımları sırayla yap. Her alt adımdan sonra `flutter analyze` ve `flutter test` çalıştır, temizse ayrı commit at. Hatalar için önce hatayı gösteren testi yaz, sonra düzelt.
+
+### 11.0 - Adı her yerde KickOff yap (paket adı dahil)
+Kullanıcı onay verdi: Mevcut veriler geçici, kaybolmalarında sorun yok. Bu yüzden eski verileri taşımak için **kod yazma**.
+
+1. `pubspec.yaml`'da `name: denk` değerini `name: kickoff` yap. Projedeki tüm `package:denk/` importlarını (`lib/` ve `test/`) `package:kickoff/` ile değiştir.
+2. Android'de:
+   - `android/app/build.gradle(.kts)` içindeki `namespace` ve `applicationId` değerlerini `com.kickoff.app` yap.
+   - `MainActivity.kt` dosyasını yeni paket klasörüne taşı (`android/app/src/main/kotlin/com/kickoff/app/`), içindeki `package` satırını güncelle ve eski boş klasörleri sil.
+   - `AndroidManifest.xml`'de `android:label="KickOff"` olduğundan emin ol.
+3. Projede büyük/küçük harf duyarsız olarak `denk` ara (`git grep -i denk`). **Uygulamanın adı** olarak geçen her yeri KickOff veya kickoff yap: kod, yorumlar, testler, README, PLAN.md ve paylaşım metinleri.
+   - **Dikkat:** Türkçe "denk" kelimesi "eşit" anlamında kullanılıyorsa (örneğin "Tam denk!" ya da "dengeleme") onlara **dokunma**. Sadece uygulama adı olan yerler değişecek.
+4. Eski veri taşıma kodlarını (numarasız oyunculara numara verme, `ownGoals` hesaplama gibi) bozmadan bırak. Zararları yok, yeni kurulumda zaten çalışmayacaklar.
+5. `flutter clean`, ardından `flutter pub get` çalıştır ve uygulamayı telefonda çalıştırarak açıldığını doğrula.
+6. Kullanıcıya şunu söyle: "`applicationId` değiştiği için telefonda yeni bir uygulama olarak kuruldu. Eski 'Denk' uygulamasını telefondan kaldırabilirsin (`adb uninstall com.denk.denk`)." İstersen bu komutu kendin de çalıştırabilirsin.
+
+### 11.1 - Örnek kadro (14 oyuncu: 2 kaleci, 12 saha oyuncusu)
+1. `lib/data/sample_players.dart` dosyasında şu listeyi tanımla. İsimlerde Türkçe karakterler bilerek var, sıralama ve arama testi için:
+
+   | İsim | No | Puan | Kaleci |
+   |---|---|---|---|
+   | Emre Yıldız | 1 | 4 | ✓ |
+   | Burak Aydın | 23 | 3 | ✓ |
+   | Mert Kaya | 10 | 5 | |
+   | Can Öztürk | 7 | 5 | |
+   | Oğuz Şahin | 9 | 4 | |
+   | İsmail Çakır | 8 | 4 | |
+   | Kerem Arslan | 11 | 4 | |
+   | Şükrü Doğan | 6 | 3 | |
+   | Ahmet Koç | 4 | 3 | |
+   | Çağrı Kurt | 5 | 3 | |
+   | Yusuf Polat | 14 | 2 | |
+   | Gökhan Erdem | 3 | 2 | |
+   | Ümit Aksoy | 17 | 2 | |
+   | Barış Özdemir | 2 | 1 | |
+
+2. Oyuncular ekranında:
+   - Boş liste ekranındaki `EmptyState`'e ikinci bir buton ekle: **"Örnek Kadroyu Yükle (14 oyuncu)"**.
+   - AppBar'a bir taşma menüsü (⋮) ekle, içinde **"Örnek oyuncuları ekle"** seçeneği olsun. Bu seçenek liste doluyken de çalışır, ama sadece listede **aynı isimde** (`turkishCompare` ile) oyuncu olmayanları ekler.
+   - Eklemeden sonra bir SnackBar göster: "14 örnek oyuncu eklendi" (ya da eklenen sayı). İsimlerin tamamı zaten varsa "Örnek oyuncuların hepsi zaten listede" yazsın.
+3. Test:
+   - Listede 2 kaleci ve 12 saha oyuncusu olduğunu test et.
+   - Numaraların ve isimlerin tekil olduğunu test et.
+   - İkinci kez eklemeye çalışınca hiçbir oyuncunun tekrar eklenmediğini test et.
+4. Bu aşama bittiğinde uygulamayı telefonda çalıştır. Kullanıcıya şunu söyle: "Oyuncular sekmesinde 'Örnek Kadroyu Yükle' butonuna basarak deneyebilirsin."
+
+### 11.2 - Hatalar
+1. **Maç kaydedildikten sonra yapılan kadro değişiklikleri maç kaydına yansımıyor.**
+   - **Diziliş değişikliği:** `_savedMatch` varsa yeni diziliş kayıtlı maça da yazılsın ve sessizce kaydedilsin.
+   - **Forma numarası değişikliği:** `Match` içinde saklanmadığı için bir şey yapmaya gerek yok.
+   - **Takas veya kaleci değişikliği:** `_savedMatch` varsa önce şu onay sorulsun: "Bu maç kaydedildi. Kadroyu değiştirirsen maç kaydını da güncellemen gerekecek." Onaylanırsa değişiklik uygulanır ve "Maçı Düzenle" butonunun üzerinde küçük turuncu bir nokta görünür (kayıtla kadro farklı demek).
+   - **"Maçı Düzenle"** her zaman **güncel kadroyla** açılsın. Kayıtlı istatistikler oyuncu ID'sine göre eşleşsin:
+     - Takım değiştiren oyuncunun golleri ve asistleri onunla birlikte yeni takımına geçer.
+     - Rolü değişen oyuncunun (kaleciden sahaya ya da sahadan kaleye) eski rolüne ait sayaçları sıfırlanır. Ekranın üstünde bilgi şeridi görünür: "Kaleci değiştiği için Emre Yıldız'ın kurtarış sayıları sıfırlandı." *(Mesajda isimden sonra ek kullanma, kural 10.1.6. Örneğin "Kaleci değişti: Emre Yıldız · kurtarışlar sıfırlandı" yaz.)*
+     - Kaydet'e basılınca maç güncellenir ve turuncu nokta kaybolur.
+   - Test: Kayıttan sonra takas yapılıp düzenleme ekranı açılınca, takas edilen oyuncunun gollerinin yeni takımın skoruna geçtiğini test et.
+
+2. **Paylaşım metninde kaleci yanlış gösteriliyor.**
+   - `buildShareText`, kaleci bilgisini oyuncunun kalıcı `isGoalkeeper` alanından değil, **o maçın aktif kadrosundan** almalı (`Lineup.goalkeeper`). Fonksiyon, iki takımın güncel oyuncu listesini ve kalecilerini parametre olarak alsın.
+   - 🧤 sadece o maçın kalecisinin yanında çıksın. Kaleci listenin en üstünde olsun, diğerleri forma numarasına göre sıralansın.
+   - Görsel paylaşımdaki rozetler zaten sahadan alındığı için doğru. Yine de kontrol et.
+   - Test: Yedek kaleci, "Bu maçta kaleci yap" ile seçilen kaleci ve takas edilen kaleci için doğru oyuncunun yanında 🧤 çıktığını test et.
+
+3. **Yedekleme sağlamlığı.**
+   - `Backup.parse` oyuncu ID'lerinin ve maç ID'lerinin tekil olduğunu doğrulasın. Çakışma varsa "Yedek dosyası bozuk: aynı kimliğe sahip birden fazla kayıt var" hatası versin.
+   - Dosya seçicide sadece JSON dosyaları görünsün (`type: FileType.custom`, `allowedExtensions: ['json']`).
+   - Hiç oyuncu ve maç yokken dışa aktarma seçilirse paylaşım açılmasın, "Henüz yedeklenecek veri yok" mesajı gösterilsin.
+   - Test: Mükerrer ID'li bir JSON'un reddedildiğini test et.
+
+### 11.3 - Arayüz iyileştirmeleri
+1. **Aramayı temizle butonu:** Oyuncular ve Maç Kur ekranlarındaki arama alanlarında, metin varken sağda bir ✕ butonu (`Icons.close_rounded`) görünsün. Basınca arama temizlensin ve klavye kapansın.
+2. **Font ağırlıkları:** Kodda kullanılan tüm `FontWeight` değerlerini `pubspec.yaml`'da tanımlı olanlarla karşılaştır (Barlow Condensed: 600, 700, 800; Inter: 400, 500, 600). Tanımlı olmayan ağırlıkları en yakın tanımlı değere çevir. Örneğin maç kartında `w400` yerine `w600` kullan. Yeni font dosyası ekleme.
+3. **Silinmiş oyuncuyu eski istatistikleriyle geri getirme:**
+   - Yeni oyuncu kaydedilirken, maç geçmişinde **aynı isimde** (`turkishCompare`) ve ID'si artık kayıtlı oyuncular arasında olmayan bir oyuncu varsa bir seçim penceresi açılsın: "Geçmiş maçlarda bu isimde silinmiş bir oyuncu var (9 maç). Eski istatistikleriyle birleştirilsin mi?" İki buton olsun: **"Birleştir"** ve **"Yeni oyuncu olarak ekle"**.
+   - **Birleştir** seçilirse yeni oyuncu eski ID ile kaydedilir. Böylece istatistikleri ve maç geçmişi kendiliğinden geri gelir.
+   - Aynı isimde birden fazla silinmiş ID varsa en çok maçı olan seçilir.
+   - Bu kontrolü saf bir fonksiyon olarak yaz: `String? findDeletedPlayerId(String name, List<Player> players, List<Match> matches)`. Bunun için test yaz.
+   - Düzenleme modunda (mevcut oyuncunun ismini değiştirirken) bu pencere çıkmasın.
+
+### 11.4 - README ekran görüntüleri ve teslim
+1. `docs/screenshots/` klasörünü oluştur.
+2. Telefon bağlıyken örnek kadroyu yükle ve kullanıcıyla birlikte ekran görüntüsü al. Kullanıcıdan sırayla her ekrana geçmesini iste. Kullanıcı "hazır" deyince şu komutla görüntüyü al:
+   `adb exec-out screencap -p > docs/screenshots/<isim>.png`
+   Alınacak ekranlar:
+   - `01_oyuncular.png`
+   - `02_mac_kur.png`
+   - `03_saha_mac.png`
+   - `04_saha_takim.png`
+   - `05_mac_kayit.png`
+   - `06_istatistik.png`
+   - `07_oyuncu_karti.png`
+   - `08_acik_tema.png` (açık temada herhangi bir ekran)
+3. README'deki yorum satırını kaldır. Yerine ekran görüntülerini 2'li veya 3'lü tablo halinde, küçük boyutta (`width="250"`) ekle ve her birinin altına kısa bir açıklama yaz.
+4. README'nin tamamını son durumu yansıtacak şekilde gözden geçir: özellikler, algoritma açıklaması, kullanılan paketler, kurulum.
+5. Release APK'yı üret. Dosya adını `kickoff-v1.0.apk` olarak `build/` dışında bir `release/` klasörüne kopyala ve bu klasörü `.gitignore`'a ekle. Ardından son commit'i at.
+
+**Bitti sayılır:**
+- `git grep -i denk` sadece "eşit" anlamındaki Türkçe kelimeleri buluyor.
+- Uygulama telefonda "KickOff" adıyla temiz kuruluyor.
+- Örnek kadro yükleniyor.
+- 11.2'deki hatalar testleriyle birlikte düzeltildi.
+- README'de ekran görüntüleri var.
+- `flutter analyze` ve `flutter test` temiz geçiyor.
 
 ---
 

@@ -1,4 +1,4 @@
-package com.denk.denk
+package com.kickoff.app
 
 import io.flutter.embedding.android.FlutterActivity
 

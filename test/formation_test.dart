@@ -1,5 +1,5 @@
-import 'package:denk/models/formation.dart';
-import 'package:denk/models/player.dart';
+import 'package:kickoff/models/formation.dart';
+import 'package:kickoff/models/player.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 List<String> names(List<Formation> formations) =>

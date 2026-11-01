@@ -1,5 +1,5 @@
-import 'package:denk/models/player.dart';
-import 'package:denk/screens/player_form_sheet.dart';
+import 'package:kickoff/models/player.dart';
+import 'package:kickoff/screens/player_form_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

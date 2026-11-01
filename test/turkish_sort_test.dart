@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:denk/screens/match_setup_screen.dart';
-import 'package:denk/screens/players_screen.dart';
+import 'package:kickoff/screens/match_setup_screen.dart';
+import 'package:kickoff/screens/players_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

@@ -1,5 +1,5 @@
-import 'package:denk/models/match.dart';
-import 'package:denk/screens/match_record_screen.dart';
+import 'package:kickoff/models/match.dart';
+import 'package:kickoff/screens/match_record_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

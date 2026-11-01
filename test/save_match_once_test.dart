@@ -1,7 +1,7 @@
-import 'package:denk/models/player.dart';
-import 'package:denk/models/team_result.dart';
-import 'package:denk/screens/teams_screen.dart';
-import 'package:denk/services/match_storage.dart';
+import 'package:kickoff/models/player.dart';
+import 'package:kickoff/models/team_result.dart';
+import 'package:kickoff/screens/teams_screen.dart';
+import 'package:kickoff/services/match_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

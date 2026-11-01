@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:denk/theme/app_theme.dart';
+import 'package:kickoff/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

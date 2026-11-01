@@ -1,4 +1,4 @@
-import 'package:denk/utils/initials.dart';
+import 'package:kickoff/utils/initials.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:denk/models/match.dart';
-import 'package:denk/screens/match_detail_screen.dart';
-import 'package:denk/screens/match_record_screen.dart';
-import 'package:denk/screens/players_screen.dart';
-import 'package:denk/services/match_storage.dart';
-import 'package:denk/widgets/counter.dart';
+import 'package:kickoff/models/match.dart';
+import 'package:kickoff/screens/match_detail_screen.dart';
+import 'package:kickoff/screens/match_record_screen.dart';
+import 'package:kickoff/screens/players_screen.dart';
+import 'package:kickoff/services/match_storage.dart';
+import 'package:kickoff/widgets/counter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

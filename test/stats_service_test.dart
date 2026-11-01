@@ -1,6 +1,6 @@
-import 'package:denk/models/match.dart';
-import 'package:denk/models/player.dart';
-import 'package:denk/services/stats_service.dart';
+import 'package:kickoff/models/match.dart';
+import 'package:kickoff/models/player.dart';
+import 'package:kickoff/services/stats_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const red = PlayerMatchStat.red;
