@@ -1,5 +1,6 @@
 import '../models/match.dart';
 import '../models/player.dart';
+import '../utils/turkish.dart';
 
 /// Bir oyuncunun tüm maçlardaki toplamları.
 ///
@@ -90,4 +91,27 @@ List<MatchOutcome> recentOutcomes(
     for (final match in played.take(count))
       outcomeOf(match, match.stats.firstWhere((s) => s.playerId == playerId)),
   ];
+}
+
+/// Maç geçmişinde [name] isimli (büyük/küçük ve Türkçe harf farkı
+/// gözetmeden), kimliği artık [players] arasında olmayan, yani silinmiş
+/// oyuncunun kimliği. Birden fazlaysa en çok maçı olan; yoksa null.
+String? findDeletedPlayerId(
+  String name,
+  List<Player> players,
+  List<Match> matches,
+) {
+  final registered = {for (final player in players) player.id};
+  final matchCounts = <String, int>{};
+  for (final match in matches) {
+    for (final stat in match.stats) {
+      if (registered.contains(stat.playerId) ||
+          !isSameName(stat.playerName, name)) {
+        continue;
+      }
+      matchCounts[stat.playerId] = (matchCounts[stat.playerId] ?? 0) + 1;
+    }
+  }
+  if (matchCounts.isEmpty) return null;
+  return matchCounts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
 }

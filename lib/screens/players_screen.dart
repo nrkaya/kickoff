@@ -82,23 +82,60 @@ class _PlayersScreenState extends State<PlayersScreen> {
   }
 
   Future<void> _openForm([Player? player]) async {
-    final result = await showPlayerFormSheet(
+    var result = await showPlayerFormSheet(
       context,
       player: player,
       existingPlayers: _players,
     );
     if (result == null) return;
 
+    // Yeni oyuncu, maç geçmişindeki silinmiş bir oyuncuyla aynı isimdeyse
+    // eski istatistikleriyle birleştirilebilir (düzenlemede sorulmaz).
+    if (player == null) {
+      final deletedId = findDeletedPlayerId(result.name, _players, _matches);
+      if (deletedId != null && await _confirmMerge(deletedId)) {
+        result = result.copyWith(id: deletedId);
+      }
+      if (!mounted) return;
+    }
+    final saved = result;
+
     setState(() {
-      final index = _players.indexWhere((p) => p.id == result.id);
+      final index = _players.indexWhere((p) => p.id == saved.id);
       if (index == -1) {
-        _players.add(result);
+        _players.add(saved);
       } else {
-        _players[index] = result;
+        _players[index] = saved;
       }
       _sortPlayers();
     });
     await PlayerStorage.savePlayers(_players);
+  }
+
+  /// Silinmiş oyuncunun eski istatistikleriyle birleştirilsin mi.
+  Future<bool> _confirmMerge(String deletedId) async {
+    final matchCount = careerFor(deletedId, _matches).matches;
+    final merge = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eski istatistikler bulundu'),
+        content: Text(
+          'Geçmiş maçlarda bu isimde silinmiş bir oyuncu var '
+          '($matchCount maç). Eski istatistikleriyle birleştirilsin mi?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Yeni oyuncu olarak ekle'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Birleştir'),
+          ),
+        ],
+      ),
+    );
+    return merge == true;
   }
 
   /// Maç kaydı olan oyuncu silinmeden önce onay sorulur. Maçlardaki
