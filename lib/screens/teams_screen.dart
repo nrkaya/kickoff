@@ -275,7 +275,15 @@ class _TeamsScreenState extends State<TeamsScreen> {
         await _shareImage(tabs);
       case _ShareKind.text:
         await SharePlus.instance.share(
-          ShareParams(text: buildShareText(_result, numbers: _matchNumbers)),
+          ShareParams(
+            text: buildShareText(
+              redPlayers: _redSquad.players,
+              redGoalkeeper: _redSquad.lineup.goalkeeper,
+              bluePlayers: _blueSquad.players,
+              blueGoalkeeper: _blueSquad.lineup.goalkeeper,
+              numbers: _matchNumbers,
+            ),
+          ),
         );
       case null:
         break;

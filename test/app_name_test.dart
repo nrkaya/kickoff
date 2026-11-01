@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:kickoff/models/player.dart';
-import 'package:kickoff/models/team_result.dart';
 import 'package:kickoff/services/share_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,8 +10,13 @@ void main() {
         .readAsStringSync();
     expect(manifest, contains('android:label="KickOff"'));
 
-    const team = [Player(id: 'a', name: 'Ali', rating: 3)];
-    final text = buildShareText(const TeamResult(teamA: team, teamB: team));
+    const ali = Player(id: 'a', name: 'Ali', rating: 3);
+    final text = buildShareText(
+      redPlayers: const [ali],
+      redGoalkeeper: ali,
+      bluePlayers: const [ali],
+      blueGoalkeeper: ali,
+    );
     expect(text, endsWith('KickOff ile oluşturuldu'));
 
     expect(File('README.md').readAsLinesSync().first, '# KickOff');
