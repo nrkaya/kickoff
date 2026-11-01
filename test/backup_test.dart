@@ -8,6 +8,7 @@ import 'package:kickoff/services/match_storage.dart';
 import 'package:kickoff/services/player_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'widget_helpers.dart';
 
@@ -68,6 +69,23 @@ List<Map<String, dynamic>> _json(List<dynamic> items) => [
   for (final item in items) item.toJson() as Map<String, dynamic>,
 ];
 
+/// Maç kaydını ilk seferde yazamayan telefon deposu: geri yükleme yarıda
+/// kalır.
+class _FailingStore extends InMemorySharedPreferencesStore {
+  _FailingStore(super.data) : super.withData();
+
+  bool _failed = false;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key == 'flutter.matches' && !_failed) {
+      _failed = true;
+      return false;
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
+
 void main() {
   test('dışa aktarılan yedek içe aktarılınca oyuncular ve maçlar birebir '
       'aynı gelir', () async {
@@ -87,6 +105,47 @@ void main() {
 
     expect(_json(await PlayerStorage.loadPlayers()), _json(_players));
     expect(_json(await MatchStorage.loadMatches()), _json(_matches));
+  });
+
+  test('yedek arka planda ayrıştırılır, hata mesajı aynen gelir', () async {
+    final text = Backup(players: _players, matches: _matches).toJsonString();
+    final backup = await Backup.parseInBackground(text);
+    expect(_json(backup.players), _json(_players));
+    expect(_json(backup.matches), _json(_matches));
+
+    await expectLater(
+      Backup.parseInBackground('{"version": 2, "players": [], "matches": []}'),
+      throwsA(
+        isA<BackupFormatException>().having(
+          (e) => e.message,
+          'message',
+          'Bu yedek uygulamanın başka bir sürümüyle alınmış, yüklenemiyor.',
+        ),
+      ),
+    );
+  });
+
+  test('geri yüklemede maçlar yazılamazsa eski oyuncular ve maçlar geri '
+      'yazılır', () async {
+    final store = _FailingStore({
+      'flutter.players': jsonEncode(_json(_players)),
+      'flutter.matches': jsonEncode(_json(_matches)),
+    });
+    SharedPreferencesStorePlatform.instance = store;
+    SharedPreferences.resetStatic();
+
+    const other = Player(id: 'x', name: 'Başkası', rating: 3, number: 5);
+    await expectLater(
+      restoreBackup(const Backup(players: [other], matches: [])),
+      throwsA(anything),
+    );
+
+    expect(_json(await PlayerStorage.loadPlayers()), _json(_players));
+    expect(_json(await MatchStorage.loadMatches()), _json(_matches));
+    // Telefondaki kayıt da eski haliyle.
+    final stored = await store.getAll();
+    expect(jsonDecode(stored['flutter.players'] as String), _json(_players));
+    expect(jsonDecode(stored['flutter.matches'] as String), _json(_matches));
   });
 
   test('yedek dosyasının adı tarihli', () {

@@ -151,7 +151,7 @@ class _StatsScreenState extends State<StatsScreen> {
         );
       }
       final bytes = await picked.readAsBytes();
-      backup = Backup.parse(utf8.decode(bytes));
+      backup = await Backup.parseInBackground(utf8.decode(bytes));
     } on BackupFormatException catch (e) {
       if (mounted) _showMessage(e.message);
       return;
@@ -188,7 +188,13 @@ class _StatsScreenState extends State<StatsScreen> {
     );
     if (confirmed != true) return;
 
-    await restoreBackup(backup);
+    try {
+      await restoreBackup(backup);
+    } catch (_) {
+      // Yarım kalan yükleme geri alındı; eski veriler yerinde.
+      if (mounted) _showMessage('Yedek yüklenemedi, mevcut veriler korundu');
+      return;
+    }
     await _load();
     if (!mounted) return;
     _showMessage(

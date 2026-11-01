@@ -21,3 +21,14 @@ class WriteQueue {
     return next;
   }
 }
+
+/// Telefon kaydı yazamadı (shared_preferences başarısız döndü).
+class StorageWriteException implements Exception {
+  /// Yazılamayan kaydın anahtarı, örneğin "matches".
+  final String key;
+
+  const StorageWriteException(this.key);
+
+  @override
+  String toString() => 'StorageWriteException: "$key" kaydı yazılamadı';
+}

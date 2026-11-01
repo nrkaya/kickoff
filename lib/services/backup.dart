@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 // İsim uzunluğu, formdaki gibi harf (grafem) sayısıyla ölçülür.
 import 'package:flutter/widgets.dart' show StringCharacters;
@@ -115,6 +116,11 @@ class Backup {
     return backup;
   }
 
+  /// [parse] ayrı bir isolate'te: büyük dosyada arayüz donmaz. Hatalar
+  /// aynı [BackupFormatException] olarak gelir.
+  static Future<Backup> parseInBackground(String text) =>
+      Isolate.run(() => parse(text));
+
   static Player _player(Object? item) {
     if (item is! Map<String, dynamic> ||
         !_hasText(item['id']) ||
@@ -206,8 +212,17 @@ Future<Backup> currentBackup() async {
 /// Kayıtlı tüm oyuncular ve maçlar, yedek dosyasının içeriği olarak.
 Future<String> exportBackup() async => (await currentBackup()).toJsonString();
 
-/// Mevcut tüm oyuncuları ve maçları silip yedektekileri yükler.
+/// Mevcut tüm oyuncuları ve maçları silip yedektekileri yükler. Ya hepsi
+/// yüklenir ya hiçbiri: iki yazmadan biri başarısız olursa eski veriler
+/// geri yazılır ve hata yeniden fırlatılır.
 Future<void> restoreBackup(Backup backup) async {
-  await PlayerStorage.savePlayers(backup.players);
-  await MatchStorage.saveMatches(backup.matches);
+  final previous = await currentBackup();
+  try {
+    await PlayerStorage.savePlayers(backup.players);
+    await MatchStorage.saveMatches(backup.matches);
+  } catch (_) {
+    await PlayerStorage.savePlayers(previous.players);
+    await MatchStorage.saveMatches(previous.matches);
+    rethrow;
+  }
 }
