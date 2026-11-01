@@ -14,6 +14,7 @@ import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/number_tag.dart';
 import '../widgets/player_avatar.dart';
+import '../widgets/search_field.dart';
 import '../widgets/staggered_entry.dart';
 import '../widgets/star_rating.dart';
 import 'player_card_sheet.dart';
@@ -279,12 +280,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: TextField(
-            decoration: const InputDecoration(
-              hintText: 'Oyuncu ara',
-              prefixIcon: Icon(Icons.search_rounded),
-            ),
-            textInputAction: TextInputAction.search,
+          child: SearchField(
             onChanged: (value) => setState(() => _query = value),
           ),
         ),
