@@ -38,6 +38,10 @@ class MatchRecordScreen extends StatefulWidget {
   /// görünürler, sayaçları kilitlidir.
   final Set<String> deletedPlayerIds;
 
+  /// Ekranın üstünde bilgi şeridinde gösterilir (ör. kaleci değiştiği için
+  /// sıfırlanan sayaçlar).
+  final List<String> notices;
+
   /// Takımlar ekranından yeni maç kaydı.
   MatchRecordScreen.newMatch({
     super.key,
@@ -52,6 +56,7 @@ class MatchRecordScreen extends StatefulWidget {
     required Map<String, int> numbers,
   }) : isEditing = false,
        deletedPlayerIds = const {},
+       notices = const [],
        initial = Match(
          id: DateTime.now().microsecondsSinceEpoch.toString(),
          date: DateTime.now(),
@@ -70,6 +75,7 @@ class MatchRecordScreen extends StatefulWidget {
     super.key,
     required Match match,
     this.deletedPlayerIds = const {},
+    this.notices = const [],
   }) : initial = match,
        isEditing = true;
 
@@ -302,6 +308,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
               icon: const Icon(Icons.calendar_today_rounded),
               label: Text(formatMatchDate(_date)),
             ),
+            if (widget.notices.isNotEmpty) _buildNotices(),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
@@ -325,6 +332,37 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Bilgi şeridi: kadro değiştiği için sıfırlanan sayaçlar.
+  Widget _buildNotices() {
+    final colors = context.appColors;
+    final style = Theme.of(context).textTheme.bodySmall;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colors.warning.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppTheme.inputRadius),
+        border: Border.all(color: colors.warning),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, size: 18, color: colors.warning),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final notice in widget.notices) Text(notice, style: style),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

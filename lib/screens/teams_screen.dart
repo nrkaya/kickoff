@@ -12,6 +12,8 @@ import '../models/formation.dart';
 import '../models/match.dart';
 import '../models/player.dart';
 import '../models/team_result.dart';
+import '../services/match_lineup.dart';
+import '../services/match_storage.dart';
 import '../services/share_text.dart';
 import '../services/team_balancer.dart';
 import '../theme/app_colors.dart';
@@ -102,6 +104,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
   /// sıfırlanır.
   Match? _savedMatch;
 
+  /// Kayıttan sonra takas ya da kaleci değişikliği yapıldı: kayıtla kadro
+  /// farklı. "Maçı Düzenle" butonunda turuncu nokta görünür.
+  bool _lineupChanged = false;
+
   /// Alttaki ikincil butonlar: sahaya yer kalsın diye biraz alçak.
   static final _secondaryButtonStyle = OutlinedButton.styleFrom(
     minimumSize: const Size(0, 48),
@@ -120,7 +126,56 @@ class _TeamsScreenState extends State<TeamsScreen> {
     _redSquad = TeamSquad(result.teamA);
     _blueSquad = TeamSquad(result.teamB);
     _savedMatch = null;
+    _lineupChanged = false;
     _lineupVersion++;
+  }
+
+  /// Maç kaydedildiyse kadro değişikliğinden (takas, kaleci) önce onay
+  /// sorar. Kayıt yoksa sormadan true döner.
+  Future<bool> _confirmLineupChange() async {
+    if (_savedMatch == null) return true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kadro değişsin mi?'),
+        content: const Text(
+          'Bu maç kaydedildi. Kadroyu değiştirirsen maç kaydını da '
+          'güncellemen gerekecek.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Değiştir'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  /// Onaylanan kadro değişikliğini uygular. Kayıtlı maç varsa "Maçı
+  /// Düzenle" butonunda turuncu nokta çıkar.
+  void _changeLineup(VoidCallback change) {
+    setState(() {
+      change();
+      if (_savedMatch != null) _lineupChanged = true;
+    });
+  }
+
+  /// Diziliş değişince kayıtlı maça da sessizce yazılır.
+  void _applyFormation(TeamSquad squad, Formation formation) {
+    setState(() => squad.applyFormation(formation));
+    final saved = _savedMatch;
+    if (saved == null) return;
+    _savedMatch = saved.copyWith(
+      redFormation: _redSquad.formation.name,
+      blueFormation: _blueSquad.formation.name,
+    );
+    MatchStorage.saveMatch(_savedMatch!);
   }
 
   /// Her yeni kadroda artar: toplam puanlar 0'dan sayarak başlar. Takasta
@@ -147,12 +202,13 @@ class _TeamsScreenState extends State<TeamsScreen> {
       ),
     );
     if (partner == null || !mounted) return;
+    if (!await _confirmLineupChange() || !mounted) return;
 
     final red = isRed ? p.player : partner;
     final blue = isRed ? partner : p.player;
     HapticFeedback.mediumImpact();
     // Rozetler kayarak birbirinin yerine geçer, puanlar sayarak güncellenir.
-    setState(() {
+    _changeLineup(() {
       _redSquad.replacePlayer(red, blue);
       _blueSquad.replacePlayer(blue, red);
       _result = TeamResult(
@@ -262,13 +318,33 @@ class _TeamsScreenState extends State<TeamsScreen> {
     );
   }
 
+  /// Takımın o anki kadrosu (kaleci, oyuncular, diziliş).
+  TeamLineup _lineupOf(TeamSquad squad, String team) => TeamLineup(
+    team: team,
+    goalkeeper: squad.lineup.goalkeeper,
+    players: squad.players,
+    formation: squad.formation.name,
+  );
+
   Future<void> _recordMatch() async {
     final saved = _savedMatch;
+    // Kayıtlı maç her zaman güncel kadroyla açılır.
+    final edited = saved == null
+        ? null
+        : matchForLineup(
+            saved,
+            red: _lineupOf(_redSquad, PlayerMatchStat.red),
+            blue: _lineupOf(_blueSquad, PlayerMatchStat.blue),
+            numbers: _matchNumbers,
+          );
     final match = await Navigator.push<Match>(
       context,
       MaterialPageRoute(
-        builder: (context) => saved != null
-            ? MatchRecordScreen.edit(match: saved)
+        builder: (context) => edited != null
+            ? MatchRecordScreen.edit(
+                match: edited.match,
+                notices: edited.notices,
+              )
             : MatchRecordScreen.newMatch(
                 redPlayers: _redSquad.players,
                 bluePlayers: _blueSquad.players,
@@ -282,7 +358,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
       ),
     );
     if (match == null || !mounted) return;
-    setState(() => _savedMatch = match);
+    setState(() {
+      _savedMatch = match;
+      _lineupChanged = false;
+    });
   }
 
   /// İki takımın bu maçtaki forma numaraları (oyuncu ID'si → numara).
@@ -300,7 +379,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
         squad: squad,
         player: player,
         // Rozetler yer değiştirirken kayarak yeni yerlerine geçer.
-        onMakeGoalkeeper: () => setState(() => squad.makeGoalkeeper(player)),
+        onMakeGoalkeeper: () async {
+          if (!await _confirmLineupChange() || !mounted) return;
+          _changeLineup(() => squad.makeGoalkeeper(player));
+        },
       ),
     );
     if (number == null) return;
@@ -383,12 +465,19 @@ class _TeamsScreenState extends State<TeamsScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                PrimaryButton(
-                  label: _savedMatch == null ? 'Maçı Kaydet' : 'Maçı Düzenle',
-                  icon: _savedMatch == null
-                      ? Icons.scoreboard_rounded
-                      : Icons.edit_rounded,
-                  onPressed: _recordMatch,
+                // Turuncu nokta: kayıttan sonra kadro değişti, maç kaydı
+                // güncellenmeli.
+                Badge(
+                  isLabelVisible: _lineupChanged,
+                  smallSize: 12,
+                  backgroundColor: context.appColors.warning,
+                  child: PrimaryButton(
+                    label: _savedMatch == null ? 'Maçı Kaydet' : 'Maçı Düzenle',
+                    icon: _savedMatch == null
+                        ? Icons.scoreboard_rounded
+                        : Icons.edit_rounded,
+                    onPressed: _recordMatch,
+                  ),
                 ),
               ],
             ),
@@ -685,9 +774,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
               child: ChoiceChip(
                 label: Text(formation.name),
                 selected: formation == squad.formation,
-                onSelected: (_) {
-                  setState(() => squad.applyFormation(formation));
-                },
+                onSelected: (_) => _applyFormation(squad, formation),
               ),
             ),
         ],
@@ -855,7 +942,12 @@ class _TeamsScreenState extends State<TeamsScreen> {
   /// Rozet başka bir rozetin üstüne bırakıldıysa iki oyuncu yer değiştirir;
   /// biri kaleciyse kalecilik de geçer. Rozet merkezleri arası mesafe rozet
   /// çapından küçükse üstüne sayılır.
-  void _finishDrag(TeamSquad squad, String id, Rect field, double size) {
+  Future<void> _finishDrag(
+    TeamSquad squad,
+    String id,
+    Rect field,
+    double size,
+  ) async {
     final dropped = squad.playerPositions[id]!;
     Player? target;
     var closest = size;
@@ -873,15 +965,26 @@ class _TeamsScreenState extends State<TeamsScreen> {
       }
     }
 
+    final start = _dragStart;
     setState(() {
-      if (target != null && _dragStart != null) {
-        // Sürüklenen rozet başladığı yerden hedefle yer değiştirir.
-        squad.playerPositions[id] = _dragStart!;
-        squad.swapPlayers(squad.players.firstWhere((p) => p.id == id), target);
-      }
+      // Bir rozetin üstüne bırakıldıysa sürüklenen rozet başladığı yere
+      // döner, ardından hedefle yer değiştirir.
+      if (target != null && start != null) squad.playerPositions[id] = start;
       _draggingId = null;
       _dragStart = null;
     });
+    if (target == null || start == null) return;
+
+    final dragged = squad.players.firstWhere((p) => p.id == id);
+    final other = target;
+    final keeper = squad.lineup.goalkeeper;
+    if (dragged == keeper || other == keeper) {
+      // Kalecilik de geçer: kayıtlı maç varsa önce onay.
+      if (!await _confirmLineupChange() || !mounted) return;
+      _changeLineup(() => squad.swapPlayers(dragged, other));
+    } else {
+      setState(() => squad.swapPlayers(dragged, other));
+    }
   }
 }
 
@@ -1003,8 +1106,10 @@ class _JerseyNumberSheetState extends State<_JerseyNumberSheet> {
                   minimumSize: const Size.fromHeight(48),
                 ),
                 onPressed: () {
-                  widget.onMakeGoalkeeper();
+                  // Önce sayfa kapanır; açılacak onay penceresi yanlışlıkla
+                  // kapanmasın.
                   Navigator.pop(context);
+                  widget.onMakeGoalkeeper();
                 },
                 icon: const Icon(Icons.sports_handball_rounded),
                 label: const Text('Bu maçta kaleci yap'),

@@ -39,6 +39,9 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Altın zeminli alanlardaki yazı.
   final Color onGold;
 
+  /// Dikkat noktası (ör. kayıtlı maçla kadro farklı).
+  final Color warning;
+
   /// 2. ve 3. sıra rozetleri.
   final Color silver;
   final Color bronze;
@@ -67,6 +70,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.onTeam,
     required this.gold,
     required this.onGold,
+    required this.warning,
     required this.silver,
     required this.bronze,
     required this.pitchOutside,
@@ -91,6 +95,7 @@ class AppColors extends ThemeExtension<AppColors> {
     onTeam: Color(0xFFFFFFFF),
     gold: Color(0xFFFFC83D),
     onGold: Color(0xFF1F1600),
+    warning: Color(0xFFFF8A3D),
     silver: Color(0xFFC9D1D9),
     bronze: Color(0xFFD08B54),
     pitchOutside: Color(0xFF1E5631),
@@ -115,6 +120,7 @@ class AppColors extends ThemeExtension<AppColors> {
     onTeam: Color(0xFFFFFFFF),
     gold: Color(0xFFE0A800),
     onGold: Color(0xFF1F1600),
+    warning: Color(0xFFE8650A),
     silver: Color(0xFFC9D1D9),
     bronze: Color(0xFFD08B54),
     pitchOutside: Color(0xFF1E5631),
@@ -143,6 +149,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? onTeam,
     Color? gold,
     Color? onGold,
+    Color? warning,
     Color? silver,
     Color? bronze,
     Color? pitchOutside,
@@ -166,6 +173,7 @@ class AppColors extends ThemeExtension<AppColors> {
       onTeam: onTeam ?? this.onTeam,
       gold: gold ?? this.gold,
       onGold: onGold ?? this.onGold,
+      warning: warning ?? this.warning,
       silver: silver ?? this.silver,
       bronze: bronze ?? this.bronze,
       pitchOutside: pitchOutside ?? this.pitchOutside,
@@ -195,6 +203,7 @@ class AppColors extends ThemeExtension<AppColors> {
       onTeam: mix(onTeam, other.onTeam),
       gold: mix(gold, other.gold),
       onGold: mix(onGold, other.onGold),
+      warning: mix(warning, other.warning),
       silver: mix(silver, other.silver),
       bronze: mix(bronze, other.bronze),
       pitchOutside: mix(pitchOutside, other.pitchOutside),

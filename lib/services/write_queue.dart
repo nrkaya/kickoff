@@ -3,11 +3,21 @@
 class WriteQueue {
   Future<void> _last = Future.value();
 
+  /// Sırada bekleyen ya da çalışan iş sayısı.
+  int _pending = 0;
+
   /// [task] kendinden önce sıraya girenler bittikten sonra çalışır. Biri
   /// hata verse de sıradakiler çalışmaya devam eder.
   Future<T> run<T>(Future<T> Function() task) {
-    final next = _last.then((_) => task());
-    _last = next.then<void>((_) {}, onError: (_) {});
+    // Sıra boşsa eski zincire bağlanmadan hemen başlar. (Testlerde her
+    // test kendi zaman bölgesinde çalışır; bitmiş bir testin zincirine
+    // bağlanan iş hiç başlamazdı.)
+    final previous = _pending == 0 ? Future<void>.value() : _last;
+    _pending++;
+    final next = previous.then((_) => task());
+    _last = next
+        .then<void>((_) {}, onError: (_) {})
+        .whenComplete(() => _pending--);
     return next;
   }
 }
