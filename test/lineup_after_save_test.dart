@@ -129,4 +129,43 @@ void main() {
       expect(_dotVisible(tester), isFalse);
     },
   );
+
+  testWidgets(
+    'kayıttan sonra forma numarası değişince kayıtlı maça sessizce yazılır',
+    (tester) async {
+      useTallScreen(tester);
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        testApp(
+          TeamsScreen(
+            players: const [..._red, ..._blue],
+            result: const TeamResult(teamA: _red, teamB: _blue),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('MAÇI KAYDET'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Gol artır').first);
+      await tester.pump();
+      await tester.tap(find.text('KAYDET'));
+      await tester.pumpAndSettle();
+
+      // Kırmızı sekmesinde Ali'nin numarası 10'dan 77'ye.
+      await tester.tap(find.text('Kırmızı'));
+      await tester.pumpAndSettle();
+      await tester.tap(_token('Ali'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '77');
+      await tester.tap(find.text('KAYDET'));
+      await tester.pumpAndSettle();
+
+      final match = (await MatchStorage.loadMatches()).single;
+      final ali = match.stats.firstWhere((s) => s.playerId == 'a');
+      expect(ali.number, 77);
+      // Numara için onay sorulmaz, nokta çıkmaz.
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(_dotVisible(tester), isFalse);
+    },
+  );
 }

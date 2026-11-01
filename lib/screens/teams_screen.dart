@@ -395,6 +395,16 @@ class _TeamsScreenState extends State<TeamsScreen> {
     );
     if (number == null) return;
     setState(() => squad.jerseyNumbers[player.id] = number);
+    // Numara değişince kayıtlı maça da sessizce yazılır.
+    final saved = _savedMatch;
+    if (saved == null) return;
+    _savedMatch = saved.copyWith(
+      stats: [
+        for (final s in saved.stats)
+          s.playerId == player.id ? s.copyWith(number: number) : s,
+      ],
+    );
+    MatchStorage.saveMatch(_savedMatch!);
   }
 
   @override
