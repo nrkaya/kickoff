@@ -154,6 +154,144 @@ void main() {
     }
   });
 
+  group('yedek doğrulama kuralları', () {
+    // Geçerli bir yedeğin JSON'u; her test bir kuralı bozar.
+    late Map<String, dynamic> root;
+    late Map<String, dynamic> player;
+    late Map<String, dynamic> match;
+    late Map<String, dynamic> stat;
+
+    setUp(() {
+      root = jsonDecode(
+        Backup(players: _players, matches: _matches).toJsonString(),
+      ) as Map<String, dynamic>;
+      player = root['players'][0] as Map<String, dynamic>;
+      match = root['matches'][0] as Map<String, dynamic>;
+      stat = match['stats'][0] as Map<String, dynamic>;
+    });
+
+    void expectRejected(String rule, {String? reason}) {
+      expect(
+        () => Backup.parse(jsonEncode(root)),
+        throwsA(
+          isA<BackupFormatException>().having(
+            (e) => e.message,
+            'message',
+            'Yedek dosyası bozuk: $rule',
+          ),
+        ),
+        reason: reason,
+      );
+    }
+
+    test('sınırdaki değerler kabul edilir', () {
+      player['name'] = 'a' * 50;
+      stat['playerName'] = 'ş' * 50;
+      match['redFormation'] = '1-1-1-1-1-1-1-1-1-11';
+      for (final key in ['redScore', 'blueScore', 'blueOwnGoals']) {
+        match[key] = 999;
+      }
+      stat['goals'] = 999;
+      // Aynı oyuncu farklı maçlarda yer alabilir.
+      (root['matches'][1]['stats'] as List).add({...stat});
+
+      final backup = Backup.parse(jsonEncode(root));
+      expect(backup.players.first.name, 'a' * 50);
+      expect(backup.matches.first.redScore, 999);
+    });
+
+    test('isimler tek satırlı olmalı', () {
+      for (final (target, key, value) in [
+        (player, 'name', 'Ali\nVeli'),
+        (player, 'name', 'Ali\r'),
+        (stat, 'playerName', 'Ali Veli'),
+      ]) {
+        final old = target[key];
+        target[key] = value;
+        expectRejected('bir isim birden fazla satırdan oluşuyor');
+        target[key] = old;
+      }
+    });
+
+    test('isimlerde kontrol karakteri olmamalı', () {
+      for (final (target, key, value) in [
+        (player, 'name', 'Ali\u0000'),
+        (player, 'name', '\tAli'),
+        (stat, 'playerName', 'Ali\u007F'),
+      ]) {
+        final old = target[key];
+        target[key] = value;
+        expectRejected('bir isimde kontrol karakteri var');
+        target[key] = old;
+      }
+    });
+
+    test('isimler en fazla 50 karakter olmalı', () {
+      player['name'] = 'a' * 51;
+      expectRejected('bir isim 50 karakterden uzun');
+      player['name'] = 'Ali';
+      stat['playerName'] = 'ğ' * 51;
+      expectRejected('bir isim 50 karakterden uzun');
+    });
+
+    test('dizilişler en fazla 20 karakter olmalı', () {
+      match['blueFormation'] = '1-1-1-1-1-1-1-1-1-1-1';
+      expectRejected('bir diziliş 20 karakterden uzun');
+    });
+
+    test('oyuncu listesinde aynı isim tekrar etmemeli', () {
+      // Büyük/küçük harf ve baştaki/sondaki boşluk farkı aynı isim sayılır.
+      (root['players'] as List).add({
+        'id': 'z',
+        'name': ' ALİ ',
+        'rating': 3,
+        'number': 30,
+      });
+      expectRejected('oyuncu listesinde aynı isim birden fazla kez var');
+    });
+
+    test('maçlarda playerId ve playerName boş olmamalı', () {
+      for (final (key, value) in [
+        ('playerId', ''),
+        ('playerId', null),
+        ('playerName', '  '),
+        ('playerName', 5),
+      ]) {
+        final old = stat[key];
+        stat[key] = value;
+        expectRejected(
+          'bir maçta oyuncu kimliği ya da ismi boş',
+          reason: '$key: $value',
+        );
+        stat[key] = old;
+      }
+    });
+
+    test('aynı maçta playerId tekrar etmemeli', () {
+      (match['stats'] as List).add({...stat, 'playerName': 'Başka'});
+      expectRejected('bir maçta aynı oyuncu birden fazla kez var');
+    });
+
+    test('tüm sayılar 0–999 arasında olmalı', () {
+      const rule =
+          'gol, asist, kurtarış, yenen gol, skor ve kendi kalesine sayıları '
+          '0 ile 999 arasında olmalı';
+      for (final (target, keys) in [
+        (match, ['redScore', 'blueScore', 'redOwnGoals', 'blueOwnGoals']),
+        (stat, ['goals', 'assists', 'saves', 'goalsConceded']),
+      ]) {
+        for (final key in keys) {
+          for (final value in [-1, 1000, 2.5, '3']) {
+            final old = target[key];
+            target[key] = value;
+            expectRejected(rule, reason: '$key: $value');
+            target[key] = old;
+          }
+        }
+      }
+    });
+  });
+
   group('İstatistik menüsü', () {
     setUpWidgetTests();
 

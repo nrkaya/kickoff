@@ -1,7 +1,11 @@
 import 'dart:convert';
 
+// İsim uzunluğu, formdaki gibi harf (grafem) sayısıyla ölçülür.
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 import '../models/match.dart';
 import '../models/player.dart';
+import '../utils/turkish.dart';
 import 'match_storage.dart';
 import 'player_storage.dart';
 
@@ -21,10 +25,21 @@ const _notABackup = BackupFormatException(
   'seç.',
 );
 
+/// Yedek dosyası bir kurala uymuyor; [rule] hangisi olduğunu söyler.
+BackupFormatException _broken(String rule) =>
+    BackupFormatException('Yedek dosyası bozuk: $rule');
+
 /// Tüm oyuncular ve maçlar; tek bir JSON dosyası olarak dışa aktarılır.
 class Backup {
   /// Yedek biçiminin sürümü. Biçim değişirse artar.
   static const int version = 1;
+
+  static const int maxNameLength = 50;
+  static const int maxFormationLength = 20;
+
+  /// Gol, asist, kurtarış, yenen gol, skor ve kendi kalesine sayılarının
+  /// üst sınırı.
+  static const int maxCount = 999;
 
   final List<Player> players;
   final List<Match> matches;
@@ -89,9 +104,13 @@ class Backup {
         ids.toSet().length != ids.length;
     if (hasDuplicates(backup.players.map((p) => p.id)) ||
         hasDuplicates(backup.matches.map((m) => m.id))) {
-      throw const BackupFormatException(
-        'Yedek dosyası bozuk: aynı kimliğe sahip birden fazla kayıt var',
-      );
+      throw _broken('aynı kimliğe sahip birden fazla kayıt var');
+    }
+    final players = backup.players;
+    for (final (i, a) in players.indexed) {
+      if (players.skip(i + 1).any((b) => isSameName(a.name, b.name))) {
+        throw _broken('oyuncu listesinde aynı isim birden fazla kez var');
+      }
     }
     return backup;
   }
@@ -102,6 +121,7 @@ class Backup {
         !_hasText(item['name'])) {
       throw _notABackup;
     }
+    _checkName(item['name'] as String);
     return Player.fromJson(item);
   }
 
@@ -111,7 +131,64 @@ class Backup {
         DateTime.tryParse('${item['date']}') == null) {
       throw _notABackup;
     }
+    for (final key in ['redFormation', 'blueFormation']) {
+      final formation = item[key];
+      if (formation is String &&
+          formation.characters.length > maxFormationLength) {
+        throw _broken('bir diziliş $maxFormationLength karakterden uzun');
+      }
+    }
+    _checkCounts(item, [
+      'redScore',
+      'blueScore',
+      'redOwnGoals',
+      'blueOwnGoals',
+    ]);
+
+    final rawStats = item['stats'] ?? const [];
+    if (rawStats is! List) throw _notABackup;
+    final playerIds = <String>{};
+    for (final stat in rawStats) {
+      if (stat is! Map<String, dynamic>) throw _notABackup;
+      final playerId = stat['playerId'];
+      final playerName = stat['playerName'];
+      if (!_hasText(playerId) || !_hasText(playerName)) {
+        throw _broken('bir maçta oyuncu kimliği ya da ismi boş');
+      }
+      _checkName(playerName as String);
+      if (!playerIds.add(playerId as String)) {
+        throw _broken('bir maçta aynı oyuncu birden fazla kez var');
+      }
+      _checkCounts(stat, ['goals', 'assists', 'saves', 'goalsConceded']);
+    }
     return Match.fromJson(item);
+  }
+
+  static void _checkName(String name) {
+    if (name.contains(RegExp(r'[\n\r\u0085\u2028\u2029]'))) {
+      throw _broken('bir isim birden fazla satırdan oluşuyor');
+    }
+    if (name.contains(RegExp(r'[\u0000-\u001F\u007F-\u009F]'))) {
+      throw _broken('bir isimde kontrol karakteri var');
+    }
+    if (name.characters.length > maxNameLength) {
+      throw _broken('bir isim $maxNameLength karakterden uzun');
+    }
+  }
+
+  /// Eksik sayı alanı 0 sayılır; varsa 0 ile [maxCount] arasında tam sayı
+  /// olmalı.
+  static void _checkCounts(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      if (!json.containsKey(key)) continue;
+      final value = json[key];
+      if (value is! int || value < 0 || value > maxCount) {
+        throw _broken(
+          'gol, asist, kurtarış, yenen gol, skor ve kendi kalesine sayıları '
+          '0 ile $maxCount arasında olmalı',
+        );
+      }
+    }
   }
 
   static bool _hasText(Object? value) =>
