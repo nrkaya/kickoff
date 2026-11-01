@@ -22,7 +22,7 @@ class SectionHeader extends StatelessWidget {
         turkishUpperCase(text),
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: context.appColors.textMuted,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           letterSpacing: 1.4,
         ),
       ),

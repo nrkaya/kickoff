@@ -369,7 +369,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
                 'Kaleci',
                 style: textTheme.labelMedium?.copyWith(
                   color: colors.gold,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

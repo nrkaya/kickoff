@@ -418,7 +418,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
     final assists = _assists(team);
     final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
       color: colors.textMuted,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w600,
       letterSpacing: 1,
     );
 
@@ -557,7 +557,7 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
               Text(
                 'Kaleci',
                 style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: colors.gold, fontWeight: FontWeight.w700),
+                    ?.copyWith(color: colors.gold, fontWeight: FontWeight.w600),
               ),
             ],
           ),

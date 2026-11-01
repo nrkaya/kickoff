@@ -614,7 +614,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
     TextStyle scoreStyle(bool won) => AppTheme.condensed(
       fontSize: 30,
-      fontWeight: won ? FontWeight.w800 : FontWeight.w400,
+      fontWeight: won ? FontWeight.w800 : FontWeight.w600,
       color: won ? colors.textPrimary : colors.textMuted,
     );
 
@@ -648,7 +648,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   ),
                   style: textTheme.labelSmall?.copyWith(
                     color: colors.textMuted,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
