@@ -1,4 +1,5 @@
 import '../models/player.dart';
+import '../services/player_numbers.dart';
 import '../utils/turkish.dart';
 
 /// Örnek kadro: 14 oyuncu (2 kaleci, 12 saha oyuncusu). İsimlerdeki Türkçe
@@ -36,12 +37,30 @@ const samplePlayers = [
 /// [existing] listesinde aynı isimde (büyük/küçük ve Türkçe harf farkı
 /// gözetmeden) oyuncu olmayan örnek oyuncular, her biri yeni bir kimlikle.
 /// Böylece silinip yeniden eklenen örnek oyuncu eski maç kayıtlarıyla
-/// karışmaz.
+/// karışmaz. Numarası listede kullanılan örnek oyuncu 1–99 arasındaki ilk
+/// boş numarayı alır.
 List<Player> samplePlayersToAdd(List<Player> existing) {
   final stamp = DateTime.now().microsecondsSinceEpoch;
-  return [
+  final toAdd = [
     for (final (index, sample) in samplePlayers.indexed)
       if (!existing.any((p) => isSameName(p.name, sample.name)))
         sample.copyWith(id: '${stamp}_$index'),
   ];
+  final existingNumbers = {for (final p in existing) p.number};
+  // Boş numara, eklenecek diğer örnek oyuncuların numaralarına da denk
+  // gelmesin.
+  final used = {...existingNumbers, for (final p in toAdd) p.number};
+  return [
+    for (final player in toAdd)
+      if (existingNumbers.contains(player.number))
+        player.copyWith(number: _takeFreeNumber(used))
+      else
+        player,
+  ];
+}
+
+int _takeFreeNumber(Set<int> used) {
+  final number = smallestFreeNumber(used);
+  used.add(number);
+  return number;
 }

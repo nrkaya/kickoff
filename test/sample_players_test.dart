@@ -42,6 +42,26 @@ void main() {
     expect(some.any((p) => isSameName(p.name, 'Emre Yıldız')), isFalse);
   });
 
+  test('numarası listede kullanılan örnek oyuncu ilk boş numarayı alır', () {
+    // Mert Kaya 10, Can Öztürk 7 ister; ikisi de dolu.
+    const existing = [
+      Player(id: 'x', name: 'Kemal', rating: 3, number: 10),
+      Player(id: 'y', name: 'Hakan', rating: 3, number: 7),
+    ];
+    final added = samplePlayersToAdd(existing);
+    int numberOf(String name) =>
+        added.firstWhere((p) => p.name == name).number;
+
+    // Örnek kadronun numaraları 1–11, 14, 17 ve 23; 12 ilk boş numara.
+    expect(numberOf('Mert Kaya'), 12);
+    expect(numberOf('Can Öztürk'), 13);
+    // Çakışmayanlar kendi numarasını korur.
+    expect(numberOf('Oğuz Şahin'), 9);
+
+    final all = [...existing, ...added].map((p) => p.number);
+    expect(all.toSet(), hasLength(all.length));
+  });
+
   group('Oyuncular ekranı', () {
     setUpWidgetTests();
 
