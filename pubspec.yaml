@@ -55,6 +55,7 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -131,3 +132,20 @@ flutter_launcher_icons:
   # Ön plan görselinde güvenli alan boşluğu zaten var. Paketin varsayılan
   # %16 iç boşluğu topu gereğinden küçültüyordu.
   adaptive_icon_foreground_inset: 0
+
+# Açılış ekranı: `dart run flutter_native_splash:create` ile üretilir.
+# Uygulamanın koyu arka planı, ortada simgenin topu.
+flutter_native_splash:
+  color: "#0D1310"
+  image: assets/icon_foreground.png
+  # Android 12 ve üzeri kendi açılış ekranını kullanır: simge 288 dp'lik
+  # alanın ortadaki 192 dp'lik dairesine sığmalı. Ön plan görselinin
+  # güvenli alanı da aynı oranda (üçte iki).
+  android_12:
+    color: "#0D1310"
+    image: assets/icon_foreground.png
+  # Paket her çalıştığında AndroidManifest'teki yön ayarını bununla yazar;
+  # verilmezse uygulamanın dikey kilidi silinir.
+  android_screen_orientation: portrait
+  ios: false
+  web: false
