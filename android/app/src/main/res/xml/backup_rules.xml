@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 ve öncesi. Yalnızca shared_preferences dosyası (oyuncular
+     ve maçlar) yedeklenir; önbellek (cache) yedeğe girmez. -->
+<full-backup-content>
+    <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+</full-backup-content>
