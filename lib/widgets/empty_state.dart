@@ -3,13 +3,17 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
 /// Boş liste ekranı: büyük yuvarlak zeminde ikon, başlık, açıklama ve
-/// isteğe bağlı bir buton.
+/// isteğe bağlı bir ya da iki buton.
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Ana butonun altında, daha sade ikinci buton.
+  final String? secondaryActionLabel;
+  final VoidCallback? onSecondaryAction;
 
   const EmptyState({
     super.key,
@@ -18,6 +22,8 @@ class EmptyState extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
+    this.secondaryActionLabel,
+    this.onSecondaryAction,
   });
 
   @override
@@ -57,6 +63,13 @@ class EmptyState extends StatelessWidget {
               FilledButton.tonal(
                 onPressed: onAction,
                 child: Text(actionLabel!),
+              ),
+            ],
+            if (secondaryActionLabel != null && onSecondaryAction != null) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: onSecondaryAction,
+                child: Text(secondaryActionLabel!),
               ),
             ],
           ],

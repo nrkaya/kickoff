@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/sample_players.dart';
 import '../models/match.dart';
 import '../models/player.dart';
 import '../services/match_storage.dart';
@@ -17,6 +18,8 @@ import '../widgets/staggered_entry.dart';
 import '../widgets/star_rating.dart';
 import 'player_card_sheet.dart';
 import 'player_form_sheet.dart';
+
+enum _MenuAction { addSamples }
 
 class PlayersScreen extends StatefulWidget {
   const PlayersScreen({super.key});
@@ -151,6 +154,30 @@ class _PlayersScreenState extends State<PlayersScreen> {
       );
   }
 
+  /// Örnek kadrodan listede aynı isimde olmayanları ekler.
+  Future<void> _addSamplePlayers() async {
+    final added = samplePlayersToAdd(_players);
+    if (added.isNotEmpty) {
+      setState(() {
+        _players.addAll(added);
+        _sortPlayers();
+      });
+      await PlayerStorage.savePlayers(_players);
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            added.isEmpty
+                ? 'Örnek oyuncuların hepsi zaten listede'
+                : '${added.length} örnek oyuncu eklendi',
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -169,6 +196,26 @@ class _PlayersScreenState extends State<PlayersScreen> {
             ],
           ),
         ),
+        actions: [
+          // Liste yüklenmeden eklenen oyuncular yüklenen listeyle karışmasın.
+          if (!_isLoading)
+            PopupMenuButton<_MenuAction>(
+              tooltip: 'Diğer',
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (action) => switch (action) {
+                _MenuAction.addSamples => _addSamplePlayers(),
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: _MenuAction.addSamples,
+                  child: ListTile(
+                    leading: Icon(Icons.playlist_add_rounded),
+                    title: Text('Örnek oyuncuları ekle'),
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       body: _buildBody(),
       // Liste yüklenmeden eklenen oyuncu, yüklenen listenin üstüne yazılmasın.
@@ -216,6 +263,9 @@ class _PlayersScreenState extends State<PlayersScreen> {
         message: 'Halı saha kadronu kurmak için ilk oyuncuyu ekle.',
         actionLabel: 'Oyuncu Ekle',
         onAction: () => _openForm(),
+        secondaryActionLabel:
+            'Örnek Kadroyu Yükle (${samplePlayers.length} oyuncu)',
+        onSecondaryAction: _addSamplePlayers,
       );
     }
 
