@@ -122,6 +122,7 @@ class _StatsScreenState extends State<StatsScreen> {
     }
     final text = backup.toJsonString();
     final directory = await getTemporaryDirectory();
+    await deleteOldBackupFiles(directory);
     final file = File('${directory.path}/${Backup.fileName(DateTime.now())}');
     await file.writeAsString(text);
     await SharePlus.instance.share(

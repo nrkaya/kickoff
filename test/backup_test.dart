@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:kickoff/models/match.dart';
 import 'package:kickoff/models/player.dart';
@@ -147,6 +148,33 @@ void main() {
     expect(jsonDecode(stored['flutter.players'] as String), _json(_players));
     expect(jsonDecode(stored['flutter.matches'] as String), _json(_matches));
   });
+
+  test(
+    'dışa aktarmadan önce geçici klasördeki eski yedekler silinir',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('kickoff_test');
+      addTearDown(() => directory.delete(recursive: true));
+      const oldBackups = [
+        'kickoff_yedek_2026-10-30.json',
+        'kickoff_yedek_2026-10-31.json',
+      ];
+      const others = [
+        'kickoff_kadro.png',
+        'baska.json',
+        'kickoff_yedek_notlar.txt',
+      ];
+      for (final name in [...oldBackups, ...others]) {
+        File('${directory.path}/$name').writeAsStringSync('{}');
+      }
+
+      await deleteOldBackupFiles(directory);
+
+      final left = [
+        for (final entity in directory.listSync()) entity.uri.pathSegments.last,
+      ];
+      expect(left, unorderedEquals(others));
+    },
+  );
 
   test('yedek dosyasının adı tarihli', () {
     expect(

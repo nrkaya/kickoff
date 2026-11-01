@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 
 // İsim uzunluğu, formdaki gibi harf (grafem) sayısıyla ölçülür.
@@ -207,6 +208,25 @@ Future<Backup> currentBackup() async {
     players: await PlayerStorage.loadPlayers(),
     matches: await MatchStorage.loadMatches(),
   );
+}
+
+/// [directory] içindeki eski yedek dosyalarını (kickoff_yedek_*.json)
+/// siler: her dışa aktarmada geçici klasörde yeni bir dosya birikmesin.
+/// Silinemeyen dosya atlanır.
+Future<void> deleteOldBackupFiles(Directory directory) async {
+  await for (final entity in directory.list()) {
+    final name = entity.uri.pathSegments.last;
+    if (entity is! File ||
+        !name.startsWith('kickoff_yedek_') ||
+        !name.endsWith('.json')) {
+      continue;
+    }
+    try {
+      await entity.delete();
+    } on FileSystemException {
+      // Başka bir uygulama hâlâ okuyor olabilir; sonraki sefer silinir.
+    }
+  }
 }
 
 /// Kayıtlı tüm oyuncular ve maçlar, yedek dosyasının içeriği olarak.
