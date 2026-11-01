@@ -1,6 +1,8 @@
 # KickOff
 
-Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma bölen bir Android uygulaması.
+Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma bölen, maç sonunda gol, asist ve kaleci istatistiklerini tutan bir Android uygulaması.
+
+Paket adı `kickoff`, Android uygulama kimliği `com.kickoff.app`.
 
 ## Özellikler
 
@@ -11,6 +13,8 @@ Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma böl
   - Eski kayıtlardaki numarasız oyunculara ilk açılışta otomatik numara verilir
 - Oyuncu listesinde ve Maç Kur'da isimle arama; listeler Türk alfabesine göre sıralı ("Cem, Çağrı, Deniz"), aramada ve aynı isim kontrolünde büyük/küçük harf ve Türkçe harf farkı gözetilmez ("IŞIK" = "ışık")
 - Oyuncu ekleme, düzenleme, sola kaydırarak silme ve **Geri Al**
+- **Örnek kadro:** boş listede **Örnek Kadroyu Yükle (14 oyuncu)** butonu, sağ üstteki menüde **Örnek oyuncuları ekle** (2 kaleci, 12 saha oyuncusu; listede aynı isimde olanlar tekrar eklenmez)
+- Aramada metin varken ✕ ile arama temizlenir, klavye kapanır
 - Liste telefonda kalıcı olarak saklanır, uygulama kapanınca kaybolmaz
 - Maç günü gelen oyuncuları seçme, **Tümünü Seç / Seçimi Temizle**; **Son maçın kadrosu** ile son kaydedilen maçta oynayanlar tek dokunuşla seçilir
 - Seçili kaleci sayısı 2'den azsa uyarı
@@ -24,21 +28,24 @@ Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma böl
 - Maç için forma numarası düzenleme; rozetlerde numara ya da baş harf (Türkçe büyük harf kurallarıyla: "ismail" → "İ")
 - Takımda kaleci yoksa puanı en düşük oyuncu kaleye geçer; rozete dokunup **Bu maçta kaleci yap** ile kaleci değiştirilebilir. Kaleci rozeti sürüklenip başka bir oyuncuyla yer değiştirirse kalecilik de geçer
 - **Yeniden Karıştır** ile denge bozulmadan farklı kadro (önce onay sorar)
-- **Paylaş** ile kadroyu WhatsApp grubuna **görsel** ya da **metin** olarak gönderme (puanlar ve yıldızlar paylaşılmaz)
+- **Paylaş** ile kadroyu WhatsApp grubuna **görsel** ya da **metin** olarak gönderme (puanlar ve yıldızlar paylaşılmaz). Metinde 🧤 o maçın kalecisinin yanında çıkar; kaleci en üstte, diğerleri forma numarasına göre sıralıdır
 - **Maç kaydı:** maç sonunda **Maçı Kaydet** ile oyuncu başına gol ve asist, kaleci için kurtarış ve yenen gol, takım başına kendi kalesine gol girilir
   - Skor ve kalecinin yenen golü otomatik hesaplanır
   - Asist toplamı gol toplamını geçemez
   - Kayıtlı maçlar sonradan düzenlenebilir ve silinebilir
   - Aynı kadro iki kez kaydedilmez: kayıttan sonra buton **Maçı Düzenle** olur (yeniden karıştırınca sıfırlanır)
+  - Kayıttan sonra diziliş değişirse kayıtlı maça kendiliğinden yazılır. Takas ya da kaleci değişikliğinden önce onay sorulur; onaylanırsa **Maçı Düzenle** butonunda turuncu bir nokta çıkar
+  - **Maçı Düzenle** her zaman güncel kadroyla açılır: takım değiştiren oyuncunun golleri onunla gider, rolü değişen oyuncunun (kaleciden sahaya ya da tersi) eski rol sayaçları sıfırlanır ve üstte bilgi şeridinde yazar
 - **İstatistik sekmesi:**
   - Gol, asist, gol+asist, maç ya da galibiyete göre sıralama tablosu; ilk üç kürsüde
   - Kaleciler tablosu: kurtarış, yenen gol, gol yemeden biten maç, maç başına yenen gol
   - Tarihli maç geçmişi ve maç detayı
   - Kürsüdeki ya da listedeki oyuncuya dokununca oyuncu kartı büyüyerek açılır
-  - **Yedekleme:** sağ üstteki menüden tüm oyuncular ve maçlar tek bir JSON dosyası (`kickoff_yedek_2026-10-31.json`) olarak paylaşılır; **Yedekten Geri Yükle** ile seçilen dosya doğrulanıp onaydan sonra mevcut verilerin yerine yüklenir
+  - **Yedekleme:** sağ üstteki menüden tüm oyuncular ve maçlar tek bir JSON dosyası (`kickoff_yedek_2026-10-31.json`) olarak paylaşılır; **Yedekten Geri Yükle** ile yalnızca JSON dosyaları seçilebilir, dosya doğrulanır (bozuk dosya, aynı kimliğe sahip birden fazla kayıt) ve onaydan sonra mevcut verilerin yerine yüklenir. Hiç veri yokken dışa aktarma yapılmaz
 - **Oyuncu kartı:** oyuncuya uzun basınca kariyer istatistikleri ve son 5 maçın sonucu (G / B / M)
 - İstatistikler ayrıca saklanmaz, kayıtlı maçlardan her seferinde hesaplanır; maç düzenlenince ya da silinince toplamlar kendiliğinden düzelir
 - Oyuncu silinince listeden ve istatistik tablolarından kalkar; maç geçmişinde maç anındaki ismiyle, soluk ve "(silindi)" etiketiyle görünmeye devam eder, maç düzenlenirken sayaçları kilitlidir
+- Silinmiş bir oyuncuyla aynı isimde yeni oyuncu eklenirken **Birleştir** seçilirse eski istatistikleri ve maç geçmişi geri gelir
 - Açık ve koyu tema telefonun ayarına göre seçilir, tüm metinler Türkçe
 
 ## Tasarım
@@ -54,7 +61,8 @@ Halı saha maçı öncesi oyuncuları puanlarına göre iki dengeli takıma böl
   - İstatistikte oyuncu satırından oyuncu kartı büyüyerek açılır
   - Silmek için kaydırırken çöp kutusu büyür
   - Telefonda "animasyonları kaldır" ayarı açıksa animasyonlar atlanır
-- Küçük ekranlarda (360x640) taşma olmaz: saha rozetleri gerekirse küçülür, Maç sekmesi kaydırılabilir; maç kaydında isimler sayaçların üstüne geçer
+- Küçük ekranlarda (360x640) taşma olmaz: aynı hizadaki saha rozetleri üst üste binmeyecek kadar küçülür, Maç sekmesi gerekirse kaydırılır; maç kaydında isimler sayaçların üstüne geçer
+- Yalnızca gömülü yazı tipi ağırlıkları kullanılır (Barlow Condensed 600/700/800, Inter 400/500/600)
 
 ## Dengeleme algoritması
 
@@ -80,8 +88,22 @@ Puan tabanlı açgözlü (greedy) bir algoritma kullanılır:
 - [`flutter_animate`](https://pub.dev/packages/flutter_animate): listelerin sırayla belirmesi gibi kısa animasyonlar için
 - [`animations`](https://pub.dev/packages/animations): sayfa ve sekme geçişleri, oyuncu kartının büyüyerek açılması için
 - Saha çizimi `CustomPainter` ile, paket kullanılmadan yapılır
-- `flutter_test`: birim testleri (dengeleme algoritması, dizilişler, kaleci değiştirme ve takas, forma numaraları, Türkçe sıralama, paylaşım metni, oyuncu ve maç modeli, eşzamanlı kayıt, istatistik hesaplama, yedekleme) ve widget testleri (maç kaydı, oyuncu formu, Takımlar, Maç Kur ve İstatistik ekranları)
+- `flutter_test`: birim testleri (dengeleme algoritması, dizilişler, kaleci değiştirme ve takas, kayıtlı maçın kadroya uyarlanması, forma numaraları, Türkçe sıralama, paylaşım metni, oyuncu ve maç modeli, örnek kadro, eşzamanlı kayıt, istatistik hesaplama, silinmiş oyuncu bulma, yedekleme) ve widget testleri (maç kaydı, oyuncu formu, Oyuncular, Takımlar, Maç Kur ve İstatistik ekranları, rozetlerin üst üste binmemesi, yazı ağırlıkları)
 - [`flutter_launcher_icons`](https://pub.dev/packages/flutter_launcher_icons) (geliştirme bağımlılığı): uygulama ikonunu üretmek için
+
+## Proje yapısı
+
+```
+lib/
+  data/       örnek kadro
+  models/     oyuncu, maç, diziliş ve takım kadrosu
+  screens/    ekranlar (Oyuncular, Maç Kur, Takımlar, Maç Kaydı, İstatistik…)
+  services/   dengeleme, kayıt, istatistik, paylaşım metni, yedekleme
+  theme/      renkler, yazı tipleri, animasyon süreleri
+  utils/      Türkçe harf işlemleri, baş harfler, tarih biçimi
+  widgets/    ortak bileşenler (kart, buton, sayaç, saha çizimi, rozet…)
+test/         birim ve widget testleri
+```
 
 ## Kurulum ve çalıştırma
 
@@ -104,8 +126,23 @@ Release APK üretmek için:
 flutter build apk --release
 ```
 
-APK şu konumda oluşur: `build/app/outputs/flutter-apk/app-release.apk`
+APK şu konumda oluşur: `build/app/outputs/flutter-apk/app-release.apk`. Dağıtılan sürüm `release/kickoff-v1.0.apk` olarak kopyalanır (bu klasör git'e eklenmez).
 
 ## Ekran görüntüleri
 
-<!-- Ekran görüntülerini yeni tasarıma göre (koyu ve açık tema) buraya ekle. -->
+<table>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/01_oyuncular.png" width="250" alt="Oyuncular: forma numarası, puan ve kaleci bilgisi"><br><sub>Oyuncular: forma numarası, puan ve kaleci bilgisi</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/02_mac_kur.png" width="250" alt="Maç Kur: maça gelen oyuncuları seçme"><br><sub>Maç Kur: maça gelen oyuncuları seçme</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/03_saha_mac.png" width="250" alt="Maç sekmesi: iki takım tam sahada, puan farkı"><br><sub>Maç sekmesi: iki takım tam sahada, puan farkı</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/04_saha_takim.png" width="250" alt="Takım sekmesi: diziliş seçimi, sürüklenebilir rozetler"><br><sub>Takım sekmesi: diziliş seçimi, sürüklenebilir rozetler</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/05_mac_kayit.png" width="250" alt="Maç kaydı: gol, asist ve kurtarış; skor otomatik"><br><sub>Maç kaydı: gol, asist ve kurtarış; skor otomatik</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/06_istatistik.png" width="250" alt="İstatistik: kürsü ve sıralama tablosu"><br><sub>İstatistik: kürsü ve sıralama tablosu</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/07_oyuncu_karti.png" width="250" alt="Oyuncu kartı: kariyer ve son maçlar"><br><sub>Oyuncu kartı: kariyer ve son maçlar</sub></td>
+    <td align="center" valign="top"><img src="docs/screenshots/08_acik_tema.png" width="250" alt="Açık tema"><br><sub>Açık tema</sub></td>
+  </tr>
+</table>
