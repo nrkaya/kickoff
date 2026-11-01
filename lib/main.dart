@@ -11,9 +11,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Tarihler Türkçe yazılsın ("31 Eki 2026, Cumartesi").
   await initializeDateFormatting('tr_TR');
+  await lockPortrait();
   _registerFontLicenses();
   runApp(const KickOffApp());
 }
+
+/// Uygulama yalnızca dikey kullanılır: saha ve listeler yatayda sığmaz.
+Future<void> lockPortrait() =>
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
 /// Gömülü yazı tiplerinin lisansları (SIL Open Font License) uygulamanın
 /// lisanslar listesine eklenir.
