@@ -107,6 +107,8 @@ test/         birim ve widget testleri
 
 ## Kurulum ve çalıştırma
 
+Proje yalnızca Android'i hedefler; iOS, web ve masaüstü (Windows, Linux, macOS) klasörleri yoktur.
+
 Flutter SDK kurulu olmalı ve `flutter doctor` çıktısında Android tarafı sorunsuz görünmeli. Bir Android emülatörü açık ya da telefon USB hata ayıklama ile bağlı olmalı.
 
 ```bash
