@@ -49,3 +49,9 @@ app.*.map.json
 
 # Dağıtılan APK kopyası (11.4)
 /release/
+
+# İmzalama anahtarları ve şifreleri; hangi klasörde olursa olsun git'e
+# eklenmez.
+key.properties
+*.jks
+*.keystore
