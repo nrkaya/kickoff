@@ -115,7 +115,12 @@ class _StatsScreenState extends State<StatsScreen> {
 
   /// Tüm oyuncular ve maçlar tek bir JSON dosyası olarak paylaşılır.
   Future<void> _exportBackup() async {
-    final text = await exportBackup();
+    final backup = await currentBackup();
+    if (backup.players.isEmpty && backup.matches.isEmpty) {
+      if (mounted) _showMessage('Henüz yedeklenecek veri yok');
+      return;
+    }
+    final text = backup.toJsonString();
     final directory = await getTemporaryDirectory();
     final file = File('${directory.path}/${Backup.fileName(DateTime.now())}');
     await file.writeAsString(text);
@@ -130,7 +135,11 @@ class _StatsScreenState extends State<StatsScreen> {
   /// Seçilen yedek dosyası doğrulanır, onay alınınca mevcut verilerin
   /// yerine yüklenir.
   Future<void> _restoreBackup() async {
-    final picked = await FilePicker.pickFile();
+    // Seçicide sadece JSON dosyaları görünür.
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+    );
     if (picked == null || !mounted) return;
 
     final Backup backup;

@@ -128,6 +128,32 @@ void main() {
     }
   });
 
+  test('aynı kimliğe sahip birden fazla kayıt varsa reddedilir', () {
+    const duplicates = [
+      '{"version": 1, "players": ['
+          '{"id": "a", "name": "Ali", "rating": 3}, '
+          '{"id": "a", "name": "Veli", "rating": 4}'
+          '], "matches": []}',
+      '{"version": 1, "players": [], "matches": ['
+          '{"id": "m1", "date": "2026-10-31"}, '
+          '{"id": "m1", "date": "2026-11-01"}'
+          ']}',
+    ];
+    for (final text in duplicates) {
+      expect(
+        () => Backup.parse(text),
+        throwsA(
+          isA<BackupFormatException>().having(
+            (e) => e.message,
+            'message',
+            'Yedek dosyası bozuk: aynı kimliğe sahip birden fazla kayıt var',
+          ),
+        ),
+        reason: text,
+      );
+    }
+  });
+
   group('İstatistik menüsü', () {
     setUpWidgetTests();
 
@@ -141,6 +167,20 @@ void main() {
 
       expect(find.text('Yedeği Dışa Aktar'), findsOneWidget);
       expect(find.text('Yedekten Geri Yükle'), findsOneWidget);
+    });
+
+    testWidgets('hiç veri yokken dışa aktarma paylaşımı açmaz', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(testApp(const StatsScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Yedekleme'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yedeği Dışa Aktar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Henüz yedeklenecek veri yok'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

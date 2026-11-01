@@ -72,8 +72,9 @@ class Backup {
     final rawMatches = root['matches'];
     if (rawPlayers is! List || rawMatches is! List) throw _notABackup;
 
+    final Backup backup;
     try {
-      return Backup(
+      backup = Backup(
         players: [for (final item in rawPlayers) _player(item)],
         matches: [for (final item in rawMatches) _match(item)],
       );
@@ -82,6 +83,17 @@ class Backup {
     } catch (_) {
       throw _notABackup;
     }
+
+    // Aynı kimlikli iki kayıt, yüklendiğinde birbirinin yerine geçerdi.
+    bool hasDuplicates(Iterable<String> ids) =>
+        ids.toSet().length != ids.length;
+    if (hasDuplicates(backup.players.map((p) => p.id)) ||
+        hasDuplicates(backup.matches.map((m) => m.id))) {
+      throw const BackupFormatException(
+        'Yedek dosyası bozuk: aynı kimliğe sahip birden fazla kayıt var',
+      );
+    }
+    return backup;
   }
 
   static Player _player(Object? item) {
@@ -106,14 +118,16 @@ class Backup {
       value is String && value.trim().isNotEmpty;
 }
 
-/// Kayıtlı tüm oyuncular ve maçlar, yedek dosyasının içeriği olarak.
-Future<String> exportBackup() async {
-  final backup = Backup(
+/// Kayıtlı tüm oyuncular ve maçlar.
+Future<Backup> currentBackup() async {
+  return Backup(
     players: await PlayerStorage.loadPlayers(),
     matches: await MatchStorage.loadMatches(),
   );
-  return backup.toJsonString();
 }
+
+/// Kayıtlı tüm oyuncular ve maçlar, yedek dosyasının içeriği olarak.
+Future<String> exportBackup() async => (await currentBackup()).toJsonString();
 
 /// Mevcut tüm oyuncuları ve maçları silip yedektekileri yükler.
 Future<void> restoreBackup(Backup backup) async {
