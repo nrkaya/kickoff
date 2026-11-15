@@ -100,6 +100,8 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
   }
 
   Future<void> _buildTeams() async {
+    // Butona basıldığı andaki kadro kurulur.
+    final selected = _selectedPlayers;
     setState(() => _isBalancing = true);
     // Algoritma anında çalışıyor; bu kısa bekleme sadece "dengeleniyor"
     // hissi için. Animasyonlar kapalıysa beklenmez.
@@ -108,7 +110,6 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
     }
     if (!mounted) return;
 
-    final selected = _selectedPlayers;
     final result = TeamBalancer.balance(selected);
     setState(() => _isBalancing = false);
     await Navigator.push(
@@ -130,7 +131,8 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Maç Kur')),
-      body: _buildBody(),
+      // Takımlar dengelenirken seçim değiştirilemez.
+      body: AbsorbPointer(absorbing: _isBalancing, child: _buildBody()),
       bottomNavigationBar: _players.isEmpty
           ? null
           : SafeArea(

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:kickoff/screens/match_setup_screen.dart';
+import 'package:kickoff/screens/teams_screen.dart';
 import 'package:kickoff/widgets/app_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,6 +87,28 @@ void main() {
       ]);
     },
   );
+
+  testWidgets('takımlar dengelenirken seçim değiştirilemez, basıldığı andaki '
+      'kadro kurulur', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'players': _players(['Ali', 'Burak']),
+    });
+    await _open(tester);
+    await tester.tap(find.text('Ali'));
+    await tester.tap(find.text('Burak'));
+    await tester.pump();
+
+    await tester.tap(find.text('TAKIMLARI KUR'));
+    await tester.pump(const Duration(milliseconds: 100));
+    // "Dengeleniyor…" beklemesinde bir oyuncunun seçimi kaldırılmaya
+    // çalışılır.
+    await tester.tap(find.text('Burak'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TeamsScreen), findsOneWidget);
+    expect(find.text('Burak'), findsWidgets);
+  });
 
   testWidgets('hiç maç yoksa "Son maçın kadrosu" görünmez', (tester) async {
     SharedPreferences.setMockInitialValues({
