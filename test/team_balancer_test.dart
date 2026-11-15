@@ -70,9 +70,27 @@ void main() {
       expect(ten.teamB.length, 5, reason: 'seed $seed');
 
       final eleven = TeamBalancer.balance(elevenPlayers, random: Random(seed));
-      expect(eleven.teamA.length, 6, reason: 'seed $seed');
-      expect(eleven.teamB.length, 5, reason: 'seed $seed');
+      expect(
+        [eleven.teamA.length, eleven.teamB.length]..sort(),
+        [5, 6],
+        reason: 'seed $seed',
+      );
     }
+  });
+
+  test('fazla oyuncu ve tek kaleci hep aynı takıma gitmez', () {
+    final players = makePlayers([4, 5, 3, 3, 2, 2, 1], goalkeepers: 1);
+    final largerTeams = <String>{};
+    final keeperTeams = <String>{};
+
+    for (var seed = 0; seed < 40; seed++) {
+      final result = TeamBalancer.balance(players, random: Random(seed));
+      largerTeams.add(result.teamA.length > result.teamB.length ? 'A' : 'B');
+      keeperTeams.add(result.teamA.any((p) => p.isGoalkeeper) ? 'A' : 'B');
+    }
+
+    expect(largerTeams, {'A', 'B'});
+    expect(keeperTeams, {'A', 'B'});
   });
 
   test('puan dengesi: [5,5,4,4,3,3,2,2,1,1] için fark en fazla 1', () {

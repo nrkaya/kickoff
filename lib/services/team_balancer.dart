@@ -40,7 +40,11 @@ class TeamBalancer {
     _stableSort(teamA, _goalkeeperFirstThenRating);
     _stableSort(teamB, _goalkeeperFirstThenRating);
 
-    return TeamResult(teamA: teamA, teamB: teamB);
+    // 7. Hangi takımın Kırmızı (A) olacağı rastgeledir: oyuncu sayısı
+    // tekse fazla oyuncu hep aynı takıma gitmesin.
+    return rng.nextBool()
+        ? TeamResult(teamA: teamA, teamB: teamB)
+        : TeamResult(teamA: teamB, teamB: teamA);
   }
 
   /// [players] içinden A takımına girecek [sizeA] oyuncuyu seçer; iki
