@@ -20,7 +20,11 @@ import '../widgets/star_rating.dart';
 import 'teams_screen.dart';
 
 class MatchSetupScreen extends StatefulWidget {
-  const MatchSetupScreen({super.key});
+  /// Seçili oyuncuların ID'leri. Verilirse seçim bu kümede tutulur; ekran
+  /// sekme değişince yeniden oluşturulsa da seçim kaybolmaz.
+  final Set<String>? selection;
+
+  const MatchSetupScreen({super.key, this.selection});
 
   @override
   State<MatchSetupScreen> createState() => _MatchSetupScreenState();
@@ -28,7 +32,7 @@ class MatchSetupScreen extends StatefulWidget {
 
 class _MatchSetupScreenState extends State<MatchSetupScreen> {
   List<Player> _players = [];
-  final Set<String> _selectedIds = {};
+  late final Set<String> _selectedIds = widget.selection ?? {};
   bool _isLoading = true;
   String _query = '';
 
@@ -57,6 +61,8 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
     if (!mounted) return;
     setState(() {
       _players = players..sort((a, b) => turkishCompare(a.name, b.name));
+      // Başka sekmedeyken silinen oyuncu seçili kalmasın.
+      _selectedIds.retainAll({for (final player in players) player.id});
       // Maçlar yeniden eskiye sıralı gelir.
       _lastMatch = matches.firstOrNull;
       _lineup = lineup;

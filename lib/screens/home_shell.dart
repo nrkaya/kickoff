@@ -17,6 +17,10 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
 
+  /// Maç Kur'da seçilen oyuncular; sekme değişince kaybolmasın diye burada
+  /// tutulur.
+  final Set<String> _matchSelection = {};
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -69,7 +73,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget _buildTab() {
     return switch (_selectedIndex) {
       0 => const PlayersScreen(),
-      1 => const MatchSetupScreen(),
+      1 => MatchSetupScreen(selection: _matchSelection),
       _ => const StatsScreen(),
     };
   }

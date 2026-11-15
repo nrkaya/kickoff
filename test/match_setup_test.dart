@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:kickoff/models/player.dart';
+import 'package:kickoff/screens/home_shell.dart';
 import 'package:kickoff/screens/match_setup_screen.dart';
+import 'package:kickoff/services/player_storage.dart';
 import 'package:kickoff/screens/teams_screen.dart';
 import 'package:kickoff/widgets/app_card.dart';
 import 'package:flutter/material.dart';
@@ -108,6 +111,40 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(TeamsScreen), findsOneWidget);
     expect(find.text('Burak'), findsWidgets);
+  });
+
+  testWidgets('seçim başka sekmeye gidip dönünce korunur, silinen oyuncu '
+      'seçimden düşer', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'players': _players(['Ali', 'Burak', 'Can']),
+    });
+    useTallScreen(tester);
+    await tester.pumpWidget(testApp(const HomeShell()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Maç Kur'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ali'));
+    await tester.tap(find.text('Burak'));
+    await tester.pump();
+    expect(find.text('2 oyuncu · 1v1'), findsOneWidget);
+
+    await tester.tap(find.text('İstatistik'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Maç Kur'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 oyuncu · 1v1'), findsOneWidget);
+
+    // Burak başka sekmedeyken silinir.
+    await tester.tap(find.text('İstatistik'));
+    await tester.pumpAndSettle();
+    await PlayerStorage.savePlayers(const [
+      Player(id: 'Ali', name: 'Ali', rating: 3, number: 2),
+      Player(id: 'Can', name: 'Can', rating: 3, number: 4),
+    ]);
+    await tester.tap(find.text('Maç Kur'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 oyuncu seçildi'), findsOneWidget);
   });
 
   testWidgets('hiç maç yoksa "Son maçın kadrosu" görünmez', (tester) async {
