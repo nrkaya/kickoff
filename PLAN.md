@@ -795,6 +795,41 @@ Kullanıcı onay verdi: Mevcut veriler geçici, kaybolmalarında sorun yok. Bu y
 
 ---
 
+## Aşama 12 - Son düzeltmeler ve yedek sağlamlığı (tamamlandı)
+
+Plan dışı, kullanıcının sohbette verdiği maddeler. Her biri ayrı commit.
+
+- **12.1** Kayıttan sonra forma numarası değişince kayıtlı maç sessizce güncellenir.
+- **12.2** Örnek oyuncunun numarası listede kullanılıyorsa 1–99 arasındaki ilk boş numarayı alır.
+- **12.3** Proje yalnızca Android'i hedefler (diğer platform klasörleri yok); README buna göre.
+- **12.4** Uygulama dikey moda kilitli (`SystemChrome` ve AndroidManifest).
+- **12.5** `flutter_native_splash` ile açılış ekranı: arka plan `#0D1310`, ortada `assets/icon_foreground.png`; Android 12 ve üzeri ayarları dahil. Paket manifesti yeniden yazdığı için dikey kilit `android_screen_orientation` ile de verilir.
+- **12.6** `Backup.parse` kuralları: isimler tek satır, kontrol karaktersiz, en fazla 50 karakter; dizilişler en fazla 20 karakter; aynı isim ve aynı maçta aynı `playerId` tekrar etmez; `playerId`/`playerName` boş olmaz; sayılar 0–999. Her kural kendi hata mesajıyla.
+- **12.7** Yedek `Isolate.run` ile arka planda ayrıştırılır; `restoreBackup` atomiktir (yazma yarıda kalırsa eski veri geri yazılır).
+- **12.8** `android:allowBackup="true"`; `dataExtractionRules` (Android 12+) ve `fullBackupContent` (öncesi) yalnızca `FlutterSharedPreferences.xml` dosyasını içerir.
+- **12.9** Dışa aktarmadan önce geçici klasördeki eski `kickoff_yedek_*.json` dosyaları silinir.
+- **12.10** Kullanılmayan `cupertino_icons` kaldırıldı.
+- **12.11** `key.properties`, `*.jks`, `*.keystore` kök `.gitignore`'da.
+
+## Aşama 13 - Üçüncü inceleme: hatalar ve iyileştirmeler (tamamlandı)
+
+Kod incelemesinde bulunanlar. Hatalar için önce hatayı gösteren test yazıldı.
+
+- **13.1** "Takımları Kur" beklemesinde seçim değişince buton takılı kalıyordu: butona basıldığı andaki kadro kurulur, bekleme sırasında seçim değiştirilemez.
+- **13.2** Bozuk tek oyuncu kaydı tüm listeyi boş gösteriyordu: bozuk kayıt atlanır, ham hali `players_corrupt` / `matches_corrupt` anahtarında saklanır.
+- **13.3** Numarası 0 olan oyuncu okunurken #1 oluyordu: 0 "henüz verilmemiş" sayılır, yüklenirken boş numara verilir.
+- **13.4** Kurulan takımlar kalıcı saklanır (`LineupStorage`, anahtar `lineup`). Maç Kur'da "Kurulu takımlar var" şeridi; maç kaydedilip çıkılınca silinir; yeniden kurmadan önce onay.
+- **13.5** Maç Kur seçimi `HomeShell`'de tutulur, sekme değişince kaybolmaz.
+- **13.6** Kayıt yazılamayınca (`StorageWriteException`) kullanıcıya mesaj (`trySave`); liste kayıttaki haline döner.
+- **13.7** Dengeleme artık her zaman en küçük puan farkını bulur (dinamik programlama). **Bu, Aşama 4'teki açgözlü algoritmanın yerini aldı;** kurallar (takım boyutları, en iyi iki kalecinin ayrılması) aynı.
+- **13.8** Hangi takımın Kırmızı olacağı rastgele: fazla oyuncu ve tek kaleci hep Kırmızı'ya gitmez.
+- **13.9** `main()` ve açık tema testleri.
+- **13.10** Sürüm `1.1.0+2`; README güncellendi.
+
+**Açık kalanlar:** Release APK hâlâ debug anahtarıyla imzalanıyor; kalıcı imza anahtarını kullanıcı ekleyecek.
+
+---
+
 ## Ekstra (yalnızca kullanıcı isterse, zaman kalırsa)
 
 Bu bölümü kullanıcı açıkça istemedikçe **yapma**.
@@ -810,5 +845,6 @@ Bu bölümü kullanıcı açıkça istemedikçe **yapma**.
 
 Hocaya anlatırken şu noktaları vurgula:
 - **Problem:** Halı sahada takımlar elle seçilince hep aynı kişiler bir arada oynuyor ve maçlar tek taraflı geçiyor.
-- **Çözüm:** Puan tabanlı açgözlü (greedy) dengeleme. Kaleciler önce ayrılır, takım boyutları en fazla 1 kişi farklı olur.
+- **Çözüm:** Puan tabanlı dengeleme. Takım boyutları en fazla 1 kişi farklı olur, en iyi iki kaleci ayrı takımlara düşer ve bu kurallara uyan dağılımlar içinde puan farkı en küçük olan seçilir (dinamik programlama; ayrıntısı README'de "Dengeleme algoritması").
+- **Anlatılacak hikâye:** İlk sürüm açgözlü (greedy) yöntemdi: oyuncular puan sırasıyla, toplamı düşük takıma eklenirdi. Tüm dağılımlarla karşılaştırınca rastgele kadroların yaklaşık dörtte birinde en dengeli dağılımı kaçırdığı ölçüldü ve algoritma değiştirildi (Aşama 13.7). Testler 500 rastgele kadroda sonucun en iyi dağılıma eşit olduğunu doğrular.
 - **Teknik konular:** Yerel veri saklama, form doğrulama, liste işlemleri (ekle, düzenle, kaydırarak sil, geri al), sayfa geçişi, platform paylaşımı ve **birim testleri** (algoritma test edilmiş durumda).
