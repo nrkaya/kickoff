@@ -50,7 +50,7 @@ class MatchStorage {
   static Future<void> _write(List<Match> matches) async {
     final raw = jsonEncode(matches.map((match) => match.toJson()).toList());
     final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setString(_key, raw)) throw StorageWriteException(_key);
+    await writeOrThrow(prefs, _key, raw);
   }
 
   /// Maçı ekler, aynı ID'li maç varsa yerine koyar.

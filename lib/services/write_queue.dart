@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
 /// Kayıt değişikliklerini sırayla çalıştırır: aynı anda iki değişiklik
 /// gelirse biri diğerinin kaydının üstüne eski listeyi yazmasın.
 class WriteQueue {
@@ -36,3 +38,16 @@ class StorageWriteException implements Exception {
 /// Okunamayan kaydın ham halinin saklandığı anahtar, örneğin
 /// "players_corrupt".
 String corruptKeyOf(String key) => '${key}_corrupt';
+
+/// [key] kaydını yazar; telefon yazamazsa [StorageWriteException] fırlatır.
+/// shared_preferences yazamadığı değeri de belleğinde tutar; sonraki
+/// okumalar yazılmamış veriyi göstermesin diye bellek kayıttan yenilenir.
+Future<void> writeOrThrow(
+  SharedPreferences prefs,
+  String key,
+  String value,
+) async {
+  if (await prefs.setString(key, value)) return;
+  await prefs.reload();
+  throw StorageWriteException(key);
+}

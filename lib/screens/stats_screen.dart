@@ -23,6 +23,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/number_tag.dart';
 import '../widgets/player_avatar.dart';
 import '../widgets/press_scale.dart';
+import '../widgets/save_guard.dart';
 import '../widgets/section_header.dart';
 import '../widgets/staggered_entry.dart';
 import 'match_detail_screen.dart';
@@ -124,7 +125,15 @@ class _StatsScreenState extends State<StatsScreen> {
     final directory = await getTemporaryDirectory();
     await deleteOldBackupFiles(directory);
     final file = File('${directory.path}/${Backup.fileName(DateTime.now())}');
-    await file.writeAsString(text);
+    if (!mounted) return;
+    final written = await trySave(
+      context,
+      () => file.writeAsString(text),
+      message:
+          'Yedek dosyası oluşturulamadı. Telefonda boş yer olduğundan emin '
+          'olup tekrar dene.',
+    );
+    if (!written) return;
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path, mimeType: 'application/json')],

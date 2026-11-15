@@ -58,6 +58,6 @@ class PlayerStorage {
   static Future<void> _write(List<Player> players) async {
     final raw = jsonEncode(players.map((player) => player.toJson()).toList());
     final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setString(_key, raw)) throw StorageWriteException(_key);
+    await writeOrThrow(prefs, _key, raw);
   }
 }

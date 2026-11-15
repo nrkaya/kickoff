@@ -9,6 +9,7 @@ import '../utils/turkish.dart';
 import '../widgets/app_card.dart';
 import '../widgets/number_tag.dart';
 import '../widgets/player_avatar.dart';
+import '../widgets/save_guard.dart';
 import '../widgets/team_colors.dart';
 import 'match_record_screen.dart';
 
@@ -80,10 +81,14 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
-    await MatchStorage.deleteMatch(_match.id);
-    if (!mounted) return;
+    final deleted = await trySave(
+      context,
+      () => MatchStorage.deleteMatch(_match.id),
+      message: 'Maç silinemedi. Tekrar dene.',
+    );
+    if (!deleted || !mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('Maç silindi')));

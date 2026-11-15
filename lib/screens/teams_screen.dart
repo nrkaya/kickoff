@@ -28,6 +28,7 @@ import '../widgets/number_tag.dart';
 import '../widgets/player_avatar.dart';
 import '../widgets/player_token.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/save_guard.dart';
 import '../widgets/star_rating.dart';
 import 'match_record_screen.dart';
 
@@ -223,7 +224,13 @@ class _TeamsScreenState extends State<TeamsScreen> {
       redFormation: _redSquad.formation.name,
       blueFormation: _blueSquad.formation.name,
     );
-    MatchStorage.saveMatch(_savedMatch!);
+    _saveSavedMatch();
+  }
+
+  /// Kayıtlı maçı sessizce günceller; yazılamazsa haber verir.
+  void _saveSavedMatch() {
+    final match = _savedMatch!;
+    trySave(context, () => MatchStorage.saveMatch(match));
   }
 
   /// Her yeni kadroda artar: toplam puanlar 0'dan sayarak başlar. Takasta
@@ -455,7 +462,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
           s.playerId == player.id ? s.copyWith(number: number) : s,
       ],
     );
-    MatchStorage.saveMatch(_savedMatch!);
+    _saveSavedMatch();
   }
 
   @override

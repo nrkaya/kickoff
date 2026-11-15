@@ -75,7 +75,7 @@ class LineupStorage {
     final raw = jsonEncode(lineup.toJson());
     return _queue.run(() async {
       final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString(_key, raw)) throw StorageWriteException(_key);
+      await writeOrThrow(prefs, _key, raw);
     });
   }
 

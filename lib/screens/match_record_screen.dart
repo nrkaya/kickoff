@@ -15,6 +15,7 @@ import '../widgets/counter.dart';
 import '../widgets/number_tag.dart';
 import '../widgets/player_avatar.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/save_guard.dart';
 import '../widgets/team_colors.dart';
 
 const _red = PlayerMatchStat.red;
@@ -272,8 +273,10 @@ class _MatchRecordScreenState extends State<MatchRecordScreen> {
       blueOwnGoals: _ownGoals[_blue] ?? 0,
       stats: List.unmodifiable(_stats),
     );
-    await MatchStorage.saveMatch(match);
     if (!mounted) return;
+    // Kaydedilemezse ekran açık kalır, girilenler kaybolmaz.
+    final saved = await trySave(context, () => MatchStorage.saveMatch(match));
+    if (!saved || !mounted) return;
 
     // Ekranda kalmış bir uyarı varsa yeni mesaj onun arkasında beklemesin.
     ScaffoldMessenger.of(context)

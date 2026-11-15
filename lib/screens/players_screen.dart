@@ -14,6 +14,7 @@ import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/number_tag.dart';
 import '../widgets/player_avatar.dart';
+import '../widgets/save_guard.dart';
 import '../widgets/search_field.dart';
 import '../widgets/staggered_entry.dart';
 import '../widgets/star_rating.dart';
@@ -38,6 +39,9 @@ class _PlayersScreenState extends State<PlayersScreen> {
   /// Liste kaydırılınca "Oyuncu Ekle" butonu sadece ikona küçülür.
   final _scrollController = ScrollController();
   bool _fabExtended = true;
+
+  /// Kayıt yazılamadığı için liste kaç kez kayıttan geri yüklendi.
+  int _reloads = 0;
 
   @override
   void initState() {
@@ -65,6 +69,18 @@ class _PlayersScreenState extends State<PlayersScreen> {
       _sortPlayers();
       _isLoading = false;
     });
+  }
+
+  /// Listeyi kaydeder. Telefon yazamazsa haber verir, kayıttaki listeye
+  /// döner ve false döner.
+  Future<bool> _savePlayers() async {
+    if (await trySave(context, () => PlayerStorage.savePlayers(_players))) {
+      return true;
+    }
+    // Silinemeyen oyuncunun kaydırılıp atılmış kartı yeniden kullanılmasın.
+    _reloads++;
+    await _loadPlayers();
+    return false;
   }
 
   void _sortPlayers() {
@@ -109,7 +125,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
       }
       _sortPlayers();
     });
-    await PlayerStorage.savePlayers(_players);
+    await _savePlayers();
   }
 
   /// Silinmiş oyuncunun eski istatistikleriyle birleştirilsin mi.
@@ -167,9 +183,9 @@ class _PlayersScreenState extends State<PlayersScreen> {
     return confirmed == true;
   }
 
-  void _deletePlayer(Player player) {
+  Future<void> _deletePlayer(Player player) async {
     setState(() => _players.remove(player));
-    PlayerStorage.savePlayers(_players);
+    if (!await _savePlayers() || !mounted) return;
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -185,7 +201,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
                 _players.add(player);
                 _sortPlayers();
               });
-              PlayerStorage.savePlayers(_players);
+              _savePlayers();
             },
           ),
         ),
@@ -200,7 +216,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
         _players.addAll(added);
         _sortPlayers();
       });
-      await PlayerStorage.savePlayers(_players);
+      if (!await _savePlayers()) return;
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -340,7 +356,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
                     return StaggeredEntry(
                       index: index,
                       child: _SwipeToDelete(
-                        key: ValueKey(player.id),
+                        key: ValueKey('${player.id}/$_reloads'),
                         id: player.id,
                         confirm: () => _confirmDelete(player),
                         onDeleted: () => _deletePlayer(player),
