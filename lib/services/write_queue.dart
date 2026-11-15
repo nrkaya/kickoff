@@ -32,3 +32,7 @@ class StorageWriteException implements Exception {
   @override
   String toString() => 'StorageWriteException: "$key" kaydı yazılamadı';
 }
+
+/// Okunamayan kaydın ham halinin saklandığı anahtar, örneğin
+/// "players_corrupt".
+String corruptKeyOf(String key) => '${key}_corrupt';

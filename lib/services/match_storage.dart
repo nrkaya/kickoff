@@ -34,7 +34,11 @@ class MatchStorage {
         ..sort((a, b) => b.date.compareTo(a.date));
       return (matches, items.any(Match.needsMigration));
     } catch (_) {
-      // Kayıt bozuksa uygulama çökmesin, boş listeyle devam etsin.
+      // Kayıt bozuksa uygulama çökmesin, boş listeyle devam etsin. Ham
+      // hali saklanır: sonraki kaydetme onu geri gelmeyecek şekilde
+      // silmesin.
+      final raw = prefs.getString(_key);
+      if (raw != null) await prefs.setString(corruptKeyOf(_key), raw);
       return (<Match>[], false);
     }
   }

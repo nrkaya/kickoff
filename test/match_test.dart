@@ -126,6 +126,16 @@ void main() {
     expect(await MatchStorage.loadMatches(), isEmpty);
   });
 
+  test('okunamayan maç kaydının ham hali saklanır', () async {
+    SharedPreferences.setMockInitialValues({'matches': '{bozuk'});
+    await MatchStorage.loadMatches();
+    await MatchStorage.saveMatch(sampleMatch());
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('matches_corrupt'), '{bozuk');
+    expect(await MatchStorage.loadMatches(), hasLength(1));
+  });
+
   test('eski kayıtta kendi kalesine goller skordan hesaplanıp bir kez '
       'kaydediliyor', () async {
     final old = sampleMatch().toJson()

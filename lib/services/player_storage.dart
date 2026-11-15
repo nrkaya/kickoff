@@ -30,19 +30,29 @@ class PlayerStorage {
     return _queue.run(() => _write(players));
   }
 
+  /// Bozuk tek kayıt atlanır, diğerleri yüklenir; uygulama çökmez.
+  /// Okunamayan bir şey varsa kaydın ham hali [corruptKeyOf] anahtarında
+  /// saklanır: sonraki kaydetme onu geri gelmeyecek şekilde silmesin.
   static Future<List<Player>> _read() async {
     final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (raw == null) return [];
+
+    final players = <Player>[];
+    var corrupt = false;
     try {
-      final raw = prefs.getString(_key);
-      if (raw == null) return [];
-      final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .map((item) => Player.fromJson(item as Map<String, dynamic>))
-          .toList();
+      for (final item in jsonDecode(raw) as List<dynamic>) {
+        try {
+          players.add(Player.fromJson(item as Map<String, dynamic>));
+        } catch (_) {
+          corrupt = true;
+        }
+      }
     } catch (_) {
-      // Kayıt bozuksa uygulama çökmesin, boş listeyle devam etsin.
-      return [];
+      corrupt = true;
     }
+    if (corrupt) await prefs.setString(corruptKeyOf(_key), raw);
+    return players;
   }
 
   static Future<void> _write(List<Player> players) async {

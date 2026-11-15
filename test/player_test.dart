@@ -122,4 +122,47 @@ void main() {
     expect(players.map((p) => p.name), ['Ali', 'Burak']);
     expect(players.map((p) => p.number), [7, 9]);
   });
+
+  group('bozuk kayıt', () {
+    test('bozuk tek kayıt atlanır, diğer oyuncular yüklenir', () async {
+      final raw = jsonEncode([
+        {'id': 'a', 'name': 'Ali', 'rating': 3, 'number': 5},
+        {'id': 'b', 'name': 'Veli', 'number': 6}, // puan yok
+        'oyuncu değil',
+        {'id': 'c', 'name': 'Can', 'rating': 4, 'number': 7},
+      ]);
+      SharedPreferences.setMockInitialValues({'players': raw});
+
+      final players = await PlayerStorage.loadPlayers();
+      expect(players.map((p) => p.name), ['Ali', 'Can']);
+
+      // Okunamayan kayıt sonraki kaydetmede kaybolmasın diye ham hali
+      // ayrı bir anahtarda saklanır.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('players_corrupt'), raw);
+    });
+
+    test('liste hiç okunamıyorsa ham hali saklanır', () async {
+      SharedPreferences.setMockInitialValues({'players': '[{"id": "a", '});
+
+      expect(await PlayerStorage.loadPlayers(), isEmpty);
+      await PlayerStorage.savePlayers(const [
+        Player(id: 'x', name: 'Yeni', rating: 3, number: 1),
+      ]);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('players_corrupt'), '[{"id": "a", ');
+    });
+
+    test('sağlam kayıtta yedek anahtarı oluşmaz', () async {
+      SharedPreferences.setMockInitialValues({
+        'players': jsonEncode([
+          {'id': 'a', 'name': 'Ali', 'rating': 3, 'number': 5},
+        ]),
+      });
+      await PlayerStorage.loadPlayers();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('players_corrupt'), isFalse);
+    });
+  });
 }
