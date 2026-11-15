@@ -20,6 +20,32 @@ List<Player> makePlayers(List<int> ratings, {int goalkeepers = 0}) {
 
 List<String> ids(List<Player> team) => team.map((p) => p.id).toList();
 
+/// Tüm dağılımlar denenerek bulunan en küçük puan farkı. Kurallar: takım
+/// boyutları en fazla 1 kişi farklı; 2 ve üzeri kaleci varsa puanı en
+/// yüksek iki kaleci ayrı takımlarda.
+int bestDifference(List<Player> players) {
+  final n = players.length;
+  final total = players.fold(0, (sum, p) => sum + p.rating);
+  final keepers = [
+    for (var i = 0; i < n; i++)
+      if (players[i].isGoalkeeper) i,
+  ]..sort((a, b) => players[b].rating.compareTo(players[a].rating));
+  var best = total;
+  for (var mask = 0; mask < (1 << n); mask++) {
+    bool inA(int i) => mask & (1 << i) != 0;
+    var size = 0, sum = 0;
+    for (var i = 0; i < n; i++) {
+      if (!inA(i)) continue;
+      size++;
+      sum += players[i].rating;
+    }
+    if (size != (n + 1) ~/ 2) continue;
+    if (keepers.length >= 2 && inA(keepers[0]) == inA(keepers[1])) continue;
+    best = min(best, (total - 2 * sum).abs());
+  }
+  return best;
+}
+
 void main() {
   test('herkes tam bir kez yer alıyor', () {
     final players = makePlayers([5, 4, 4, 3, 3, 3, 2, 2, 1, 1], goalkeepers: 2);
@@ -56,6 +82,44 @@ void main() {
       final result = TeamBalancer.balance(players, random: Random(seed));
       expect(result.difference, lessThanOrEqualTo(1), reason: 'seed $seed');
     }
+  });
+
+  test('puan farkı mümkün olan en küçük değerde', () {
+    final rng = Random(7);
+    for (var trial = 0; trial < 500; trial++) {
+      final count = 4 + rng.nextInt(9); // 4–12 oyuncu
+      final players = makePlayers([
+        for (var i = 0; i < count; i++) 1 + rng.nextInt(5),
+      ], goalkeepers: rng.nextInt(4));
+
+      final result = TeamBalancer.balance(players, random: rng);
+      expect(
+        result.difference,
+        bestDifference(players),
+        reason: '${players.map((p) => '${p.rating}${p.isGoalkeeper ? 'K' : ''}')}',
+      );
+      // Takım boyutları ve kaleci kuralı bozulmaz.
+      expect((result.teamA.length - result.teamB.length).abs(), count % 2);
+      if (players.where((p) => p.isGoalkeeper).length >= 2) {
+        expect(result.teamA.any((p) => p.isGoalkeeper), isTrue);
+        expect(result.teamB.any((p) => p.isGoalkeeper), isTrue);
+      }
+    }
+  });
+
+  test('kalabalık kadroda da hızlı ve dengeli', () {
+    final rng = Random(3);
+    final players = makePlayers([
+      for (var i = 0; i < 40; i++) 1 + rng.nextInt(5),
+    ], goalkeepers: 4);
+
+    final watch = Stopwatch()..start();
+    final result = TeamBalancer.balance(players, random: rng);
+    expect(watch.elapsedMilliseconds, lessThan(1000));
+
+    expect(result.teamA.length, 20);
+    expect(result.teamB.length, 20);
+    expect(result.difference, lessThanOrEqualTo(1));
   });
 
   test('2 kaleci varsa her takımda bir kaleci var', () {
