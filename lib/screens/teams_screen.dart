@@ -12,6 +12,7 @@ import '../models/formation.dart';
 import '../models/match.dart';
 import '../models/player.dart';
 import '../models/team_result.dart';
+import '../services/lineup_storage.dart';
 import '../services/match_lineup.dart';
 import '../services/match_storage.dart';
 import '../services/share_text.dart';
@@ -57,7 +58,28 @@ class TeamsScreen extends StatefulWidget {
   final List<Player> players;
   final TeamResult result;
 
-  const TeamsScreen({super.key, required this.players, required this.result});
+  /// Kaldığı yerden açılan kadro (bkz. [TeamsScreen.restored]); yeni
+  /// kurulan takımlarda null.
+  final SavedLineup? lineup;
+
+  /// [lineup] ile kaydedilmiş maç; yoksa null.
+  final Match? savedMatch;
+
+  const TeamsScreen({super.key, required this.players, required this.result})
+    : lineup = null,
+      savedMatch = null;
+
+  /// Daha önce kurulup saklanmış takımları diziliş, yerleşim ve
+  /// numaralarıyla açar.
+  TeamsScreen.restored({
+    super.key,
+    required SavedLineup this.lineup,
+    this.savedMatch,
+  }) : players = lineup.players,
+       result = TeamResult(
+         teamA: lineup.red.players,
+         teamB: lineup.blue.players,
+       );
 
   @override
   State<TeamsScreen> createState() => _TeamsScreenState();
@@ -117,7 +139,31 @@ class _TeamsScreenState extends State<TeamsScreen> {
   @override
   void initState() {
     super.initState();
-    _setResult(widget.result);
+    final lineup = widget.lineup;
+    if (lineup == null) {
+      _setResult(widget.result);
+      _saveLineup();
+    } else {
+      _result = widget.result;
+      _redSquad = lineup.red;
+      _blueSquad = lineup.blue;
+      _savedMatch = widget.savedMatch;
+      _lineupChanged = lineup.lineupChanged && _savedMatch != null;
+    }
+  }
+
+  /// Kadro her değişiklikte kalıcı saklanır: maç sürerken uygulama kapansa
+  /// da Maç Kur ekranından kaldığı yerden açılır.
+  void _saveLineup() {
+    LineupStorage.save(
+      SavedLineup(
+        red: _redSquad,
+        blue: _blueSquad,
+        savedMatchId: _savedMatch?.id,
+        lineupChanged: _lineupChanged,
+      ),
+      // Saklanamazsa ekran çalışmaya devam eder.
+    ).catchError((Object _) {});
   }
 
   /// Yeni kadroyu kurar, diziliş ve yerleşimi varsayılana döndürür.
@@ -164,11 +210,13 @@ class _TeamsScreenState extends State<TeamsScreen> {
       change();
       if (_savedMatch != null) _lineupChanged = true;
     });
+    _saveLineup();
   }
 
   /// Diziliş değişince kayıtlı maça da sessizce yazılır.
   void _applyFormation(TeamSquad squad, Formation formation) {
     setState(() => squad.applyFormation(formation));
+    _saveLineup();
     final saved = _savedMatch;
     if (saved == null) return;
     _savedMatch = saved.copyWith(
@@ -245,6 +293,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
     setState(() {
       _setResult(TeamBalancer.balance(widget.players));
     });
+    _saveLineup();
   }
 
   Future<void> _showShareMenu(TabController tabs) async {
@@ -370,6 +419,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
       _savedMatch = match;
       _lineupChanged = false;
     });
+    _saveLineup();
   }
 
   /// İki takımın bu maçtaki forma numaraları (oyuncu ID'si → numara).
@@ -395,6 +445,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
     );
     if (number == null) return;
     setState(() => squad.jerseyNumbers[player.id] = number);
+    _saveLineup();
     // Numara değişince kayıtlı maça da sessizce yazılır.
     final saved = _savedMatch;
     if (saved == null) return;
@@ -770,7 +821,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         TextButton.icon(
-          onPressed: () => setState(squad.resetPositions),
+          onPressed: () {
+            setState(squad.resetPositions);
+            _saveLineup();
+          },
           icon: const Icon(Icons.restart_alt),
           label: const Text('Dizilişe Sıfırla'),
         ),
@@ -991,7 +1045,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
       _draggingId = null;
       _dragStart = null;
     });
-    if (target == null || start == null) return;
+    if (target == null || start == null) {
+      _saveLineup();
+      return;
+    }
 
     final dragged = squad.players.firstWhere((p) => p.id == id);
     final other = target;
@@ -1002,6 +1059,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
       _changeLineup(() => squad.swapPlayers(dragged, other));
     } else {
       setState(() => squad.swapPlayers(dragged, other));
+      _saveLineup();
     }
   }
 }

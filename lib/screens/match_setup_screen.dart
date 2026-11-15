@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/match.dart';
 import '../models/player.dart';
+import '../services/lineup_storage.dart';
 import '../services/match_storage.dart';
 import '../services/player_storage.dart';
 import '../services/team_balancer.dart';
@@ -34,6 +35,10 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
   /// En son kaydedilen maç; "Son maçın kadrosu" için. Hiç maç yoksa null.
   Match? _lastMatch;
 
+  /// Daha önce kurulmuş, hâlâ duran takımlar; yoksa null. Maç sürerken
+  /// uygulama kapansa da buradan kaldığı yerden açılır.
+  SavedLineup? _lineup;
+
   /// "Takımları Kur"a basıldı, takımlar kuruluyor.
   bool _isBalancing = false;
 
@@ -48,13 +53,84 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
   Future<void> _loadPlayers() async {
     final players = await PlayerStorage.loadPlayers();
     final matches = await MatchStorage.loadMatches();
+    final lineup = await LineupStorage.load(players);
     if (!mounted) return;
     setState(() {
       _players = players..sort((a, b) => turkishCompare(a.name, b.name));
       // Maçlar yeniden eskiye sıralı gelir.
       _lastMatch = matches.firstOrNull;
+      _lineup = lineup;
       _isLoading = false;
     });
+  }
+
+  /// Takımlar ekranını açar; dönünce kurulu takımların durumunu günceller.
+  Future<void> _openTeams(Widget screen) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => screen),
+    );
+    var lineup = await LineupStorage.load(_players);
+    // Maçı kaydedilmiş (ve kaydı güncel) kadroyla iş bitmiştir; maç artık
+    // İstatistik sekmesinden düzenlenir.
+    if (lineup?.savedMatchId != null && !lineup!.lineupChanged) {
+      await LineupStorage.clear();
+      lineup = null;
+    }
+    if (!mounted) return;
+    setState(() => _lineup = lineup);
+  }
+
+  /// Kurulu takımları kaldığı yerden açar.
+  Future<void> _continueLineup() async {
+    final lineup = _lineup!;
+    final matches = await MatchStorage.loadMatches();
+    if (!mounted) return;
+    await _openTeams(
+      TeamsScreen.restored(
+        lineup: lineup,
+        savedMatch: matches
+            .where((m) => m.id == lineup.savedMatchId)
+            .firstOrNull,
+      ),
+    );
+  }
+
+  Future<bool> _confirm({
+    required String title,
+    required String content,
+    required String action,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(content),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _discardLineup() async {
+    final confirmed = await _confirm(
+      title: 'Kurulu takımlar silinsin mi?',
+      content: 'Takımlar, diziliş ve yerleşim ayarları silinecek.',
+      action: 'Sil',
+    );
+    if (!confirmed) return;
+    await LineupStorage.clear();
+    if (!mounted) return;
+    setState(() => _lineup = null);
   }
 
   /// Arama metnine uyan oyuncular (büyük/küçük harf ve Türkçe harf farkı
@@ -102,6 +178,15 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
   Future<void> _buildTeams() async {
     // Butona basıldığı andaki kadro kurulur.
     final selected = _selectedPlayers;
+    if (_lineup != null) {
+      final confirmed = await _confirm(
+        title: 'Takımlar yeniden kurulsun mu?',
+        content:
+            'Kurulu takımlar silinip seçili oyuncularla yeniden kurulacak.',
+        action: 'Yeniden Kur',
+      );
+      if (!confirmed || !mounted) return;
+    }
     setState(() => _isBalancing = true);
     // Algoritma anında çalışıyor; bu kısa bekleme sadece "dengeleniyor"
     // hissi için. Animasyonlar kapalıysa beklenmez.
@@ -112,12 +197,7 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
 
     final result = TeamBalancer.balance(selected);
     setState(() => _isBalancing = false);
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => TeamsScreen(players: selected, result: result),
-      ),
-    );
+    await _openTeams(TeamsScreen(players: selected, result: result));
   }
 
   /// "12 oyuncu · 6v6"; tek sayıda "7v6".
@@ -173,6 +253,7 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
 
     return Column(
       children: [
+        if (_lineup != null) _buildLineupBanner(_lineup!),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: SearchField(
@@ -242,6 +323,52 @@ class _MatchSetupScreenState extends State<MatchSetupScreen> {
                 ),
         ),
       ],
+    );
+  }
+
+  /// Kurulu takımlar şeridi: dokununca takımlar kaldığı yerden açılır.
+  Widget _buildLineupBanner(SavedLineup lineup) {
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: AppCard(
+        padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+        borderColor: colors.accent,
+        onTap: _continueLineup,
+        child: Row(
+          children: [
+            Icon(Icons.sports_soccer_rounded, color: colors.accent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Kurulu takımlar var',
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '${lineup.red.players.length}v'
+                    '${lineup.blue.players.length} · devam etmek için dokun',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close_rounded),
+              tooltip: 'Kurulu takımları sil',
+              onPressed: _discardLineup,
+            ),
+          ],
+        ),
+      ),
     );
   }
 

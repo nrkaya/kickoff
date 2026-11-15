@@ -156,7 +156,7 @@ class Lineup {
 }
 
 /// Bir takımın kadro ayarları: diziliş, oyuncu konumları ve forma
-/// numaraları. Sadece bellekte tutulur, kalıcı saklanmaz.
+/// numaraları. Kurulan takımlar [toJson] ile kalıcı saklanır.
 class TeamSquad {
   /// Maç içinde kaleci değişebilir ([makeGoalkeeper], [swapPlayers]).
   Lineup lineup;
@@ -195,6 +195,69 @@ class TeamSquad {
       jerseyNumbers[player.id] = number;
     }
     applyFormation(formations.first);
+  }
+
+  TeamSquad._restored(this.lineup, this.players, this.formation);
+
+  /// Kadroyu saklanabilir hale getirir; oyuncular ID'leriyle yazılır.
+  Map<String, dynamic> toJson() => {
+    'players': [for (final player in players) player.id],
+    'goalkeeper': lineup.goalkeeper.id,
+    'standIn': lineup.isStandInGoalkeeper,
+    'formation': formation.rows,
+    'positions': {
+      for (final entry in playerPositions.entries)
+        entry.key: [entry.value.dx, entry.value.dy],
+    },
+    'numbers': jerseyNumbers,
+  };
+
+  /// [toJson] ile saklanan kadroyu güncel oyuncularla geri kurar. Kayıt
+  /// eksikse ya da kadrodaki bir oyuncu [playersById]'de yoksa
+  /// [FormatException] fırlatır.
+  factory TeamSquad.fromJson(
+    Map<String, dynamic> json,
+    Map<String, Player> playersById,
+  ) {
+    Never invalid(String reason) => throw FormatException(reason);
+
+    final ids = (json['players'] as List).cast<String>();
+    if (ids.isEmpty || ids.toSet().length != ids.length) {
+      invalid('Oyuncu listesi boş ya da tekrarlı');
+    }
+    final players = [
+      for (final id in ids) playersById[id] ?? invalid('Oyuncu yok: $id'),
+    ];
+    final goalkeeper = players.firstWhere(
+      (p) => p.id == json['goalkeeper'],
+      orElse: () => invalid('Kaleci kadroda değil'),
+    );
+    final formation = Formation((json['formation'] as List).cast<int>());
+    if (formation.rows.any((count) => count < 1) ||
+        formation.playerCount != players.length - 1) {
+      invalid('Diziliş kadroya uymuyor');
+    }
+
+    final squad = TeamSquad._restored(
+      Lineup(
+        goalkeeper: goalkeeper,
+        isStandInGoalkeeper: json['standIn'] == true,
+        fieldPlayers: players.where((p) => p != goalkeeper).toList(),
+      ),
+      players,
+      formation,
+    );
+    final positions = json['positions'] as Map<String, dynamic>;
+    final numbers = json['numbers'] as Map<String, dynamic>;
+    for (final id in ids) {
+      final position = (positions[id] as List).cast<num>();
+      squad.playerPositions[id] = Offset(
+        position[0].toDouble().clamp(0.0, 1.0),
+        position[1].toDouble().clamp(0.0, 1.0),
+      );
+      squad.jerseyNumbers[id] = (numbers[id] as int).clamp(1, 99);
+    }
+    return squad;
   }
 
   /// Bu maçta kendi forma numarasından farklı numarayla mı oynuyor
