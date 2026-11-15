@@ -48,8 +48,9 @@ class Player {
       name: json['name'] as String,
       rating: (json['rating'] as int).clamp(1, 5),
       isGoalkeeper: json['isGoalkeeper'] as bool? ?? false,
-      // Eski kayıtlarda numara yok: 0 kalır, açılışta numara verilir.
-      number: number is num ? number.toInt().clamp(1, 99) : 0,
+      // Eski kayıtlarda numara yok (ya da 0): 0 kalır, açılışta numara
+      // verilir.
+      number: number is num && number >= 1 ? number.toInt().clamp(1, 99) : 0,
     );
   }
 }

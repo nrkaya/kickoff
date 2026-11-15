@@ -57,6 +57,29 @@ void main() {
     expect(Player.fromJson({'id': '1', 'name': 'Ali', 'rating': 3}).number, 0);
   });
 
+  test('numarası 0 olan oyuncu kaydedilip okununca numarasız kalır, '
+      'yüklenirken boş bir numara alır', () async {
+    // 0 ve negatif numara "henüz verilmemiş" demektir, 1'e yuvarlanmaz.
+    for (final number in [0, -3]) {
+      final json = {'id': '1', 'name': 'Ali', 'rating': 3, 'number': number};
+      expect(Player.fromJson(json).number, 0, reason: '$number');
+    }
+
+    SharedPreferences.setMockInitialValues({});
+    await PlayerStorage.savePlayers(const [
+      Player(id: 'a', name: 'Ali', rating: 3),
+      Player(id: 'b', name: 'Veli', rating: 3),
+      Player(id: 'c', name: 'Can', rating: 3, number: 2),
+    ]);
+
+    final numbers = [
+      for (final player in await PlayerStorage.loadPlayers()) player.number,
+    ];
+    expect(numbers.toSet(), hasLength(3));
+    expect(numbers.every((n) => n >= 1), isTrue);
+    expect(numbers.last, 2);
+  });
+
   test('kullanılmayan en küçük numara', () {
     expect(smallestFreeNumber({}), 1);
     expect(smallestFreeNumber({1, 2, 4}), 3);
