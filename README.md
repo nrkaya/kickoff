@@ -143,11 +143,16 @@ flutter build apk --release
 
 APK şu konumda oluşur: `build/app/outputs/flutter-apk/app-release.apk`. Dağıtılan sürüm `release/` klasörüne kopyalanır (bu klasör git'e eklenmez).
 
-Bu komut üç işlemci mimarisini birden içeren büyük bir APK üretir. Günümüz telefonlarının neredeyse tamamı arm64'tür; yalnızca onun için derlemek APK'yı belirgin biçimde küçültür:
+Bu komut üç işlemci mimarisini birden içeren büyük bir APK (yaklaşık 57 MB) üretir. Günümüz telefonlarının neredeyse tamamı arm64'tür; yalnızca onun için derlemek APK'yı yaklaşık 22 MB'a indirir:
 
 ```bash
-flutter build apk --release --target-platform android-arm64
+flutter build apk --release --split-per-abi --target-platform android-arm64 -P force-version-code-ignoring-abi=true
 ```
+
+APK şu konumda oluşur: `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`.
+
+- `--split-per-abi` gerekli: yalnızca `--target-platform android-arm64` ile derlenirse bazı eklentilerin 32 bit kütüphaneleri APK'da kalır. APK 32 bit telefonlara da kurulur ama açılınca çöker; bölünmüş APK ise böyle bir telefonda hiç kurulmaz.
+- `force-version-code-ignoring-abi` sürüm kodunu `pubspec.yaml`'daki gibi bırakır. Bu ayar olmadan bölünmüş APK'nın sürüm kodu 2000'den büyük olur ve sonraki tam APK onun üstüne kurulamaz.
 
 Yeni bir sürüm dağıtmadan önce `pubspec.yaml`'daki `version` değerini artır (ör. `1.1.0+2` → `1.1.1+3`; `+`'dan sonraki sayı her sürümde artmalı).
 
